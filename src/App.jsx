@@ -1,27 +1,26 @@
 import SignBoard from "./components/SignBoard.jsx";
-import villageBackground from "../assets/fantasy-village-bg.png";
 
-const particles = Array.from({ length: 42 }, (_, index) => ({
+const motes = Array.from({ length: 16 }, (_, index) => ({
   id: index,
-  left: `${(index * 19) % 101}%`,
-  delay: `${-((index * 1.37) % 18).toFixed(2)}s`,
-  duration: `${18 + ((index * 7) % 15)}s`,
-  size: `${3 + (index % 4)}px`,
+  left: `${(index * 23) % 101}%`,
+  delay: `${-((index * 2.11) % 26).toFixed(2)}s`,
+  duration: `${30 + ((index * 9) % 22)}s`,
+  size: `${1 + (index % 3)}px`,
 }));
 
-function AmbientParticles() {
+function AmbientMotes() {
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-      {particles.map((particle) => (
+      {motes.map((mote) => (
         <span
-          key={particle.id}
-          className="absolute bottom-[-12vh] rounded-full bg-amber-100/70 blur-[0.5px] animate-dustDrift"
+          key={mote.id}
+          className="absolute bottom-[-10vh] rounded-full bg-slate-300/30 blur-[0.4px] animate-moteDrift"
           style={{
-            left: particle.left,
-            width: particle.size,
-            height: particle.size,
-            animationDelay: particle.delay,
-            "--duration": particle.duration,
+            left: mote.left,
+            width: mote.size,
+            height: mote.size,
+            animationDelay: mote.delay,
+            "--duration": mote.duration,
           }}
         />
       ))}
@@ -31,22 +30,21 @@ function AmbientParticles() {
 
 export default function App() {
   return (
-    <main className="relative min-h-screen overflow-hidden bg-[#291c15] text-[#fff7df]">
-      <img
-        src={villageBackground}
-        alt=""
-        draggable="false"
-        className="absolute inset-0 h-full w-full scale-[1.04] object-cover object-center"
-        aria-hidden="true"
-      />
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_42%,rgba(255,239,190,0.18),rgba(53,32,20,0.18)_36%,rgba(31,19,16,0.58)_100%)]" />
-      <div className="absolute inset-0 bg-gradient-to-b from-amber-50/20 via-transparent to-[#1f1612]/45" />
-      <div className="absolute left-1/2 top-[42%] h-[46vh] w-[66vw] -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber-200/20 blur-[110px] animate-lanternGlow" />
-      <AmbientParticles />
+    <main className="relative min-h-screen overflow-hidden bg-[#070a0f] text-[#c6d1de]">
+      {/* cold cinematic depth */}
+      <div className="absolute inset-0 bg-[linear-gradient(180deg,#0c131c_0%,#080c12_52%,#05070b_100%)]" />
+      {/* overhead key light */}
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_8%,rgba(120,158,200,0.16),transparent_46%)]" />
+      {/* steel aura behind the plaque */}
+      <div className="absolute left-1/2 top-[44%] h-[42vh] w-[52vw] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(96,132,172,0.2),transparent_68%)] blur-[120px] animate-auraPulse" />
+      <AmbientMotes />
 
       <section className="relative z-10 flex min-h-screen items-center justify-center px-5 py-10 sm:px-8 lg:px-12">
         <SignBoard messageUrl="/message.txt" />
       </section>
+
+      {/* vignette to darken the edges */}
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_52%,rgba(3,5,9,0.62)_100%)]" />
     </main>
   );
 }

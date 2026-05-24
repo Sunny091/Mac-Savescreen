@@ -4,40 +4,40 @@ export default {
   theme: {
     extend: {
       boxShadow: {
-        ember: "0 35px 95px rgba(61, 28, 8, 0.52)",
-        glow: "0 0 40px rgba(255, 216, 139, 0.35)",
+        cast: "0 48px 90px rgba(2, 6, 12, 0.72)",
+        rim: "0 0 38px rgba(118, 158, 198, 0.18)",
       },
       keyframes: {
         boardFloat: {
-          "0%, 100%": { transform: "translate3d(0, 0, 0) rotate(-0.25deg)" },
-          "50%": { transform: "translate3d(0, -16px, 0) rotate(0.18deg)" },
+          "0%, 100%": { transform: "translate3d(0, 0, 0) rotate(-0.12deg)" },
+          "50%": { transform: "translate3d(0, -9px, 0) rotate(0.08deg)" },
         },
         shadowBreath: {
           "0%, 100%": {
-            transform: "translateX(-50%) scale(0.96)",
-            opacity: "0.36",
+            transform: "translateX(-50%) scale(0.97)",
+            opacity: "0.5",
           },
           "50%": {
-            transform: "translateX(-50%) scale(1.04)",
-            opacity: "0.22",
+            transform: "translateX(-50%) scale(1.03)",
+            opacity: "0.34",
           },
         },
-        dustDrift: {
-          "0%": { transform: "translate3d(0, 16vh, 0)", opacity: "0" },
-          "15%": { opacity: "0.62" },
-          "85%": { opacity: "0.34" },
-          "100%": { transform: "translate3d(22vw, -112vh, 0)", opacity: "0" },
+        moteDrift: {
+          "0%": { transform: "translate3d(0, 14vh, 0)", opacity: "0" },
+          "20%": { opacity: "0.28" },
+          "80%": { opacity: "0.16" },
+          "100%": { transform: "translate3d(8vw, -108vh, 0)", opacity: "0" },
         },
-        lanternGlow: {
-          "0%, 100%": { opacity: "0.42", transform: "scale(0.98)" },
-          "50%": { opacity: "0.72", transform: "scale(1.05)" },
+        auraPulse: {
+          "0%, 100%": { opacity: "0.3", transform: "scale(0.99)" },
+          "50%": { opacity: "0.46", transform: "scale(1.03)" },
         },
       },
       animation: {
-        boardFloat: "boardFloat 7s ease-in-out infinite",
-        shadowBreath: "shadowBreath 7s ease-in-out infinite",
-        dustDrift: "dustDrift var(--duration) linear infinite",
-        lanternGlow: "lanternGlow 4.8s ease-in-out infinite",
+        boardFloat: "boardFloat 9s ease-in-out infinite",
+        shadowBreath: "shadowBreath 9s ease-in-out infinite",
+        moteDrift: "moteDrift var(--duration) linear infinite",
+        auraPulse: "auraPulse 7s ease-in-out infinite",
       },
     },
   },
