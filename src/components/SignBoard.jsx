@@ -73,8 +73,19 @@ export default function SignBoard({ messageUrl = "/message.txt" }) {
     <div className="plaque-stage group">
       <div className="plaque-shadow animate-shadowBreath" aria-hidden="true" />
       <article className="plaque-shell animate-boardFloat" aria-label="Cast-iron message plaque">
+        <div className="anchor anchor-left" aria-hidden="true" />
+        <div className="anchor anchor-right" aria-hidden="true" />
+        <div className="chain chain-left" aria-hidden="true" />
+        <div className="chain chain-right" aria-hidden="true" />
+
         <div className="plaque-face">
           <div className="plaque-bevel" aria-hidden="true" />
+          <div className="weathering" aria-hidden="true" />
+
+          <span className="nick nick-top" aria-hidden="true" />
+          <span className="nick nick-right" aria-hidden="true" />
+          <span className="nick nick-bottom" aria-hidden="true" />
+          <span className="gouge" aria-hidden="true" />
 
           <div className="rivet rivet-tl" aria-hidden="true" />
           <div className="rivet rivet-tr" aria-hidden="true" />
