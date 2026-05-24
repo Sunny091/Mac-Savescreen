@@ -381,6 +381,36 @@
   pointer-events: none;
 }
 
+/* molten-iron drips that fall when the plaque melts (GSAP-driven) */
+.drips {
+  position: absolute;
+  left: 16%;
+  right: 16%;
+  bottom: 16%;
+  height: 0;
+  z-index: 6;
+  pointer-events: none;
+}
+
+.drip {
+  position: absolute;
+  bottom: 0;
+  width: clamp(7px, 0.85vw, 14px);
+  height: clamp(10px, 1.3vw, 20px);
+  border-radius: 46% 54% 50% 50% / 36% 36% 72% 72%;
+  background: radial-gradient(
+    circle at 50% 26%,
+    #fff1c6 0 14%,
+    #ffa442 38%,
+    #e3431a 70%,
+    #7e1707 100%
+  );
+  box-shadow: 0 0 14px rgba(255, 120, 46, 0.85);
+  opacity: 0;
+  transform: scaleY(0.35);
+  transform-origin: top center;
+}
+
 /* ----------------------------------------------------------------------
    3D dragon overlay (transparent WebGL canvas above the plaque)
 ---------------------------------------------------------------------- */
