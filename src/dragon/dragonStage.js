@@ -2,10 +2,15 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
-// Hybrid scene: a transparent WebGL canvas that renders the 3D dragon over the
-// DOM/CSS plaque. The choreography (GSAP) drives `api.rig` (position/rotation/
-// scale), toggles fire with `api.setFire`, and opens the jaw with `api.setJaw`.
+// Hybrid scene: a transparent WebGL canvas renders the 3D dragon over the DOM
+// plaque. The director moves `api.rig` along a flight path and calls
+// `api.rig.lookAt(...)` so the dragon faces its travel direction; the model is
+// pre-rotated inside `orient` so its head/mouth aligns with the rig's facing.
 const MODEL_URL = "/dragon_flying_test.glb";
+// model is authored facing -X; rotate it so its forward aligns with rig +Z
+// (the axis Object3D.lookAt aims at the target). Tuned by screenshot.
+const MODEL_YAW = -Math.PI / 2;
+const UP = new THREE.Vector3(0, 1, 0);
 
 export function createDragonStage(canvas) {
   const renderer = new THREE.WebGLRenderer({
@@ -26,104 +31,91 @@ export function createDragonStage(canvas) {
   camera.position.set(0, 0, 13);
   camera.lookAt(0, 0, 0);
 
-  // procedural environment for soft PBR reflections (no asset needed)
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 
-  // --- cinematic lighting: cool key + cold backlight + warm ember accent ---
-  const hemi = new THREE.HemisphereLight(0x7f97ba, 0x05070b, 0.55);
-  scene.add(hemi);
-
+  // cinematic lighting: cool key + cold backlight + warm ember accent
+  scene.add(new THREE.HemisphereLight(0x7f97ba, 0x05070b, 0.55));
   const key = new THREE.DirectionalLight(0xcfe0f4, 1.5);
   key.position.set(-5, 8, 6);
   scene.add(key);
-
   const rim = new THREE.DirectionalLight(0x4f73a6, 1.1);
   rim.position.set(4, 1, -8);
   scene.add(rim);
-
-  // warm light that lives at the dragon's mouth; flares up while breathing fire
-  const ember = new THREE.PointLight(0xff7a2e, 0, 14, 2);
+  const ember = new THREE.PointLight(0xff7a2e, 0, 16, 2);
   scene.add(ember);
 
-  // ---- dragon rig (GSAP moves this group; clip motion plays inside) ----
+  // rig (director moves + aims this); orient pre-rotates the model's forward
   const rig = new THREE.Group();
+  const orient = new THREE.Group();
+  orient.rotation.y = MODEL_YAW;
+  rig.add(orient);
   scene.add(rig);
 
   let mixer = null;
   let jawBone = null;
   let jawRestX = 0;
   let headBone = null;
-  let forward = new THREE.Vector3(0, 0, 1); // mouth-forward in rig space
   let loaded = false;
-
   const clock = new THREE.Clock();
 
-  // ---------------------------------------------------------------- fire jet
+  // ----------------------------------------------------- directed fire jet
   const fireTex = makeFireTexture();
-  const fireGroup = new THREE.Group();
-  fireGroup.visible = false;
-  scene.add(fireGroup);
   const fireSprites = [];
-  const FIRE_N = 9;
+  const FIRE_N = 18;
   for (let i = 0; i < FIRE_N; i++) {
+    const t = i / (FIRE_N - 1);
     const mat = new THREE.SpriteMaterial({
       map: fireTex,
-      color: new THREE.Color().setHSL(0.06 - i * 0.004, 1, 0.6),
+      color: new THREE.Color().setHSL(0.14 - t * 0.14, 1, 0.62 - t * 0.18),
       blending: THREE.AdditiveBlending,
       transparent: true,
       depthWrite: false,
+      depthTest: false,
       opacity: 0,
     });
     const s = new THREE.Sprite(mat);
-    const t = i / (FIRE_N - 1);
-    s.position.set(0, 0, 0.5 + t * 3.4); // marched along breath direction
-    s.userData.baseScale = 0.5 + t * 1.7;
+    s.visible = false;
+    s.renderOrder = 10;
     s.userData.t = t;
     fireSprites.push(s);
-    fireGroup.add(s);
+    scene.add(s);
   }
   let firing = false;
-  let fireLevel = 0; // 0..1 eased
+  let fireLevel = 0;
+  const fireTarget = new THREE.Vector3(0, 0.3, 0); // plaque centre in world
 
-  // ----------------------------------------------------------------- loaders
+  // -------------------------------------------------------------- load GLB
   const loader = new GLTFLoader();
   const readyPromise = new Promise((resolve, reject) => {
     loader.load(
       MODEL_URL,
       (gltf) => {
         const model = gltf.scene;
-
-        // normalise: center at origin, scale so the longest side ~ 5 units
         const box = new THREE.Box3().setFromObject(model);
         const size = box.getSize(new THREE.Vector3());
         const center = box.getCenter(new THREE.Vector3());
         const maxDim = Math.max(size.x, size.y, size.z) || 1;
-        const scale = 5 / maxDim;
         model.position.sub(center);
         const holder = new THREE.Group();
         holder.add(model);
-        holder.scale.setScalar(scale);
-        rig.add(holder);
+        holder.scale.setScalar(4 / maxDim);
+        orient.add(holder);
 
-        // mixer + the single baked flight/flap clip
         if (gltf.animations && gltf.animations.length) {
           mixer = new THREE.AnimationMixer(model);
-          const action = mixer.clipAction(gltf.animations[0]);
-          action.play();
+          mixer.clipAction(gltf.animations[0]).play();
         }
 
-        // find jaw + head bones for fire origin and mouth opening
         model.traverse((o) => {
           if (o.isBone) {
             const n = (o.name || "").toLowerCase();
-            if (!jawBone && /jaw|mandible|chin|lowerteeth/.test(n)) jawBone = o;
+            if (!jawBone && /jaw|mandible|chin/.test(n)) jawBone = o;
             if (!headBone && /head|skull/.test(n)) headBone = o;
           }
           if (o.isMesh) {
             o.frustumCulled = false;
             const m = o.material;
-            // make the eyes glow
             if (m && /eye/i.test(m.name || "")) {
               m.emissive = new THREE.Color(0xff9a3c);
               m.emissiveIntensity = 1.4;
@@ -140,9 +132,14 @@ export function createDragonStage(canvas) {
     );
   });
 
-  // ------------------------------------------------------------------ render
+  // ----------------------------------------------------------------- render
   const mouthWorld = new THREE.Vector3();
-  const tmp = new THREE.Vector3();
+  const mouthStart = new THREE.Vector3();
+  const fdir = new THREE.Vector3();
+  const perp1 = new THREE.Vector3();
+  const perp2 = new THREE.Vector3();
+  let jawTarget = 0;
+  let jawOpenCurrent = 0;
   let raf = 0;
 
   function frame() {
@@ -150,48 +147,52 @@ export function createDragonStage(canvas) {
     const dt = Math.min(clock.getDelta(), 0.05);
     if (mixer) mixer.update(dt);
 
-    // jaw open is set externally via api.setJaw -> jawTarget
-    if (jawBone) {
-      jawBone.rotation.x = jawRestX + jawOpenCurrent * 0.6;
-    }
+    jawOpenCurrent += (jawTarget - jawOpenCurrent) * Math.min(dt * 12, 1);
+    if (jawBone) jawBone.rotation.x = jawRestX + jawOpenCurrent * 0.6;
 
-    // ease fire level
-    fireLevel += ((firing ? 1 : 0) - fireLevel) * Math.min(dt * 8, 1);
+    fireLevel += ((firing ? 1 : 0) - fireLevel) * Math.min(dt * 7, 1);
 
-    // place the fire jet at the mouth, pointing along the rig's forward
     if (loaded) {
       if (headBone) headBone.getWorldPosition(mouthWorld);
       else rig.getWorldPosition(mouthWorld);
-      // nudge toward the snout along forward
-      tmp.copy(forward).applyQuaternion(rig.quaternion).multiplyScalar(2.4);
-      mouthWorld.add(tmp);
-      fireGroup.position.copy(mouthWorld);
-      fireGroup.quaternion.copy(rig.quaternion);
-      ember.position.copy(mouthWorld);
-      ember.intensity = fireLevel * 6;
+      fdir.copy(fireTarget).sub(mouthWorld);
+      const dist = fdir.length() || 1;
+      fdir.divideScalar(dist);
+      mouthStart.copy(mouthWorld).addScaledVector(fdir, 0.5);
+      ember.position.copy(mouthStart);
+      ember.intensity = fireLevel * 7;
 
-      fireGroup.visible = fireLevel > 0.02;
+      perp1.copy(fdir).cross(UP);
+      if (perp1.lengthSq() < 1e-4) perp1.set(1, 0, 0);
+      perp1.normalize();
+      perp2.copy(fdir).cross(perp1).normalize();
+
+      const len = Math.min(dist * 1.02, 13);
       const time = performance.now() * 0.001;
-      for (const s of fireSprites) {
-        const flick = 0.7 + 0.3 * Math.sin(time * 22 + s.userData.t * 9);
-        const taper = 1 - s.userData.t * 0.15;
-        s.material.opacity = fireLevel * taper * flick;
-        const sc = s.userData.baseScale * (0.85 + 0.3 * flick) * (0.6 + fireLevel * 0.6);
-        s.scale.setScalar(sc);
+      const visible = fireLevel > 0.02;
+      for (let i = 0; i < FIRE_N; i++) {
+        const s = fireSprites[i];
+        s.visible = visible;
+        if (!visible) continue;
+        const t = s.userData.t;
+        const flick = 0.6 + 0.4 * Math.sin(time * 26 + i * 1.7);
+        const spread = 0.1 + t * 0.95;
+        const ang = time * 7 + i * 2.1;
+        const o1 = (Math.sin(ang) * 0.6 + Math.sin(ang * 1.9) * 0.3) * spread;
+        const o2 = Math.cos(ang * 1.3) * 0.6 * spread;
+        s.position
+          .copy(mouthStart)
+          .addScaledVector(fdir, t * len)
+          .addScaledVector(perp1, o1)
+          .addScaledVector(perp2, o2);
+        s.scale.setScalar((0.45 + t * 1.7) * (0.8 + 0.4 * flick) * (0.5 + fireLevel * 0.7));
+        s.material.opacity = fireLevel * (1 - t * 0.5) * flick;
       }
     }
 
     renderer.render(scene, camera);
   }
   frame();
-
-  // jaw easing
-  let jawTarget = 0;
-  let jawOpenCurrent = 0;
-  (function jawTick() {
-    jawOpenCurrent += (jawTarget - jawOpenCurrent) * 0.18;
-    setTimeout(jawTick, 16);
-  })();
 
   function resize() {
     const w = canvas.clientWidth || window.innerWidth;
@@ -215,8 +216,8 @@ export function createDragonStage(canvas) {
     setJaw(open) {
       jawTarget = Math.max(0, Math.min(1, open));
     },
-    setForward(x, y, z) {
-      forward.set(x, y, z).normalize();
+    setFireTarget(x, y, z) {
+      fireTarget.set(x, y, z);
     },
     isLoaded: () => loaded,
     dispose() {
@@ -229,7 +230,6 @@ export function createDragonStage(canvas) {
   return api;
 }
 
-// soft radial fire blob texture (no asset file)
 function makeFireTexture() {
   const c = document.createElement("canvas");
   c.width = c.height = 128;
