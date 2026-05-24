@@ -11,24 +11,24 @@ function getTextMetrics(message) {
 
   if (length > 260 || longestLine > 48 || lines.length > 7) {
     return {
-      fontSize: "clamp(1rem, 1.75vw, 2.15rem)",
+      fontSize: "clamp(1.35rem, 2.5vw, 3.1rem)",
       lineHeight: 1.4,
-      maxWidth: "88%",
+      maxWidth: "97%",
     };
   }
 
   if (length > 150 || longestLine > 34 || lines.length > 4) {
     return {
-      fontSize: "clamp(1.2rem, 2.3vw, 2.9rem)",
-      lineHeight: 1.36,
-      maxWidth: "86%",
+      fontSize: "clamp(1.75rem, 3.4vw, 4.3rem)",
+      lineHeight: 1.34,
+      maxWidth: "96%",
     };
   }
 
   return {
-    fontSize: "clamp(1.5rem, 3.1vw, 4.2rem)",
-    lineHeight: 1.22,
-    maxWidth: "82%",
+    fontSize: "clamp(2.2rem, 4.8vw, 6rem)",
+    lineHeight: 1.24,
+    maxWidth: "94%",
   };
 }
 

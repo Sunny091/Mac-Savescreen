@@ -315,22 +315,25 @@
 
   .message-panel {
     position: absolute;
-    inset: clamp(46px, 5.4vw, 88px);
+    inset: clamp(28px, 3.4vw, 58px);
     z-index: 4;
     display: grid;
     place-items: center;
-    padding: clamp(1.4rem, 3.4vw, 3.4rem);
+    padding: clamp(0.6rem, 1.8vw, 1.6rem);
   }
 
-  /* Engraved / debossed lettering */
+  /* Engraved / debossed cursive lettering */
   .message-text {
     margin: 0;
     color: #aebccc;
+    font-family: "Snell Roundhand", "Apple Chancery", "Brush Script MT",
+      "Segoe Script", cursive;
+    font-weight: 600;
     text-align: center;
     white-space: pre-line;
     overflow-wrap: anywhere;
     text-wrap: balance;
-    letter-spacing: 0.012em;
+    letter-spacing: 0;
     /* last shadow is a hot glow that scales with --heat (0..1) */
     text-shadow:
       0 -1px 1px rgba(0, 0, 0, 0.82),
@@ -465,7 +468,7 @@
   }
 
   .message-panel {
-    inset: clamp(40px, 8vw, 70px);
-    padding: clamp(1.2rem, 5vw, 2.6rem);
+    inset: clamp(26px, 5vw, 52px);
+    padding: clamp(0.5rem, 2.5vw, 1.4rem);
   }
 }
