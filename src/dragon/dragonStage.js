@@ -66,6 +66,9 @@ export function createDragonStage(canvas) {
   occluder.visible = false;
   scene.add(occluder);
   let occluderEl = null;
+  // only occlude while the dragon is actually behind the plaque plane — when
+  // it's in front, an occluder would clip the big near/fire poses ("破圖")
+  let occluderEnabled = true;
 
   let mixer = null;
   let jawBone = null;
@@ -233,7 +236,7 @@ export function createDragonStage(canvas) {
     const cy = -(((r.top + r.height / 2) / H) * 2 - 1);
     occluder.position.set(cx * halfW, cy * halfH, OCC_Z);
     occluder.scale.set((r.width / W) * 2 * halfW, (r.height / H) * 2 * halfH, 1);
-    occluder.visible = true;
+    occluder.visible = occluderEnabled;
   }
 
   function resize() {
@@ -277,6 +280,10 @@ export function createDragonStage(canvas) {
     setOccluderTarget(el) {
       occluderEl = el;
       updateOccluder();
+    },
+    setOccluderEnabled(on) {
+      occluderEnabled = !!on;
+      occluder.visible = occluderEnabled && !!occluderEl;
     },
     isLoaded: () => loaded,
     dispose() {

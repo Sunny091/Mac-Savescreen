@@ -21,14 +21,14 @@ export function buildShow(api, swing) {
       v(0, 0.6, -5), // BEHIND the plaque, deep (fully hidden) — bumps it
       v(-3.8, -0.2, 2), // bursts out to the front-left (big)
       v(-1.5, 1, 3), // near front pass (biggest; overflow is fine)
-      v(1, 2.7, 0.9), // rise ABOVE the plaque — fire spot (breathe down)
+      v(4.5, 2.2, 1.3), // upper-RIGHT of the plaque — fire spot (clear of it)
     ],
     false,
     "catmullrom",
     0.5,
   );
   const exit = new THREE.CatmullRomCurve3(
-    [v(1, 2.7, 0.9), v(-1, 2.6, 1.5), v(-5, 3, 0.5), v(-11, 3.2, -1)],
+    [v(4.5, 2.2, 1.3), v(2, 2.6, 1.5), v(-5, 3, 0.5), v(-11, 3.2, -1)],
     false,
     "catmullrom",
     0.5,
@@ -40,6 +40,9 @@ export function buildShow(api, swing) {
     curve.getPointAt(uu, rig.position);
     curve.getPointAt(Math.min(uu + 0.02, 1), ahead);
     api.setLookTarget(ahead.x, ahead.y, ahead.z);
+    // occlude only while genuinely behind the plaque plane (avoids clipping
+    // the big near/fire poses in front of it)
+    api.setOccluderEnabled(rig.position.z < 0.5);
   };
 
   const kick = (deg, settle = 4) => {
