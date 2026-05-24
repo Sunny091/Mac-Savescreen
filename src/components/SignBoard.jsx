@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 
 const FALLBACK_MESSAGE = "Signal acquired";
 const REFRESH_MS = 2500;
-const DRIPS = Array.from({ length: 16 }, (_, i) => i);
+const DRIPS = Array.from({ length: 22 }, (_, i) => i);
 
 function getTextMetrics(message) {
   const lines = message.split(/\r?\n/);
@@ -105,10 +105,16 @@ export default function SignBoard({ messageUrl = "/message.txt", swingRef }) {
             </div>
           </div>
 
-          {/* molten-iron drips (outside the face so they aren't clipped) */}
+          {/* molten iron: a glowing pool + drips (outside the face so they
+              aren't clipped by it) */}
+          <div className="molten-pool" aria-hidden="true" />
           <div className="drips" aria-hidden="true">
             {DRIPS.map((i) => (
-              <span key={i} className="drip" style={{ left: `${i * 6.4}%` }} />
+              <span
+                key={i}
+                className="drip"
+                style={{ left: `${i * 4.6}%`, "--w": 0.7 + ((i * 7) % 9) / 9 }}
+              />
             ))}
           </div>
         </div>

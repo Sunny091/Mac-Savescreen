@@ -275,6 +275,9 @@ export function createDragonStage(canvas) {
     setFacingSpeed(s) {
       facingSpeed = s;
     },
+    setVisible(on) {
+      rig.visible = !!on;
+    },
     setFire(on) {
       firing = !!on;
     },

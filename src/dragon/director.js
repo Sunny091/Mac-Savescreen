@@ -13,12 +13,13 @@ export function buildShow(api, swing) {
 
   const face = swing.querySelector(".plaque-face");
   const drips = swing.querySelectorAll(".drip");
+  const pool = swing.querySelector(".molten-pool");
 
   const v = (x, y, z) => new THREE.Vector3(x, y, z);
   // front only, fewer swoops than before
   const path = new THREE.CatmullRomCurve3(
     [
-      v(9, 3, 1.5), // enter upper-right
+      v(11.5, 3, 1.2), // enter (well off-screen right, wings hidden too)
       v(0.5, 2.4, 3.2), // sweep over the top (near)
       v(-4.5, -0.4, 2), // dive to lower-left
       v(2, -1.4, 3), // bottom centre (close pass)
@@ -67,21 +68,24 @@ export function buildShow(api, swing) {
   const exitP = { u: 0 };
   const tl = gsap.timeline({ repeat: -1 });
 
-  // reset everything for a fresh loop (dragon parked off-screen at path start)
+  // reset for a fresh loop — dragon fully hidden, parked off-screen
   tl.set(flyP, { u: 0 });
   tl.set(heat, { v: 0 });
-  tl.set(face, { y: 0, scaleY: 1, opacity: 1, filter: "blur(0px)" });
-  tl.set(drips, { opacity: 0, y: 0, scaleY: 0.35 });
+  tl.set(face, { y: 0, scaleY: 1, skewY: 0, opacity: 1, filter: "blur(0px)" });
+  tl.set(drips, { opacity: 0, y: 0, scaleY: 0.4 });
+  tl.set(pool, { opacity: 0, y: 0 });
   tl.call(applyHeat);
   tl.call(() => {
+    api.setVisible(false);
     place(path, 0);
     api.snapFacing();
   });
 
-  // 0) hold on the plaque alone — the dragon enters a little later
-  tl.to({}, { duration: 2.4 });
+  // 0) hold on the bare plaque — no dragon, not even a wing
+  tl.to({}, { duration: 4 });
 
-  // 1) enter + a couple of front swoops (slower)
+  // 1) dragon appears and swoops the front (slower)
+  tl.call(() => api.setVisible(true));
   tl.to(flyP, {
     u: 1,
     duration: 10,
@@ -93,7 +97,7 @@ export function buildShow(api, swing) {
   tl.call(() => api.setLookTarget(0, 0.3, 0));
   tl.to({}, { duration: 1.4 });
 
-  // 3) breathe fire; the plaque heats to red, then MELTS while it keeps burning
+  // 3) breathe fire; heat to red, then MELT dramatically while still burning
   tl.addLabel("blast", ">");
   tl.call(() => {
     api.setFire(true);
@@ -101,47 +105,62 @@ export function buildShow(api, swing) {
   }, null, "blast");
   tl.to(heat, { v: 1, duration: 1.8, ease: "power1.in", onUpdate: applyHeat }, "blast");
 
-  tl.addLabel("melt", "blast+=1.6"); // melt begins while still firing
-  tl.set(drips, { opacity: 1 }, "melt");
+  tl.addLabel("melt", "blast+=1.6");
+  // a pool of molten iron wells up at the base
+  tl.to(pool, { opacity: 0.95, duration: 0.8 }, "melt+=0.2");
+  tl.to(pool, { opacity: 0, y: 64, duration: 2.4, ease: "power2.in" }, "melt+=1.8");
+  // drips first droop/stretch from the base, then break off and fall
+  tl.set(drips, { opacity: 1, scaleY: 0.5 }, "melt");
   tl.to(drips, {
-    y: "+=470",
-    scaleY: 2.6,
-    opacity: 0,
-    duration: 3.2,
-    ease: "power2.in",
-    stagger: { each: 0.07, from: "center" },
+    scaleY: 3.4,
+    duration: 0.9,
+    ease: "power1.in",
+    stagger: { each: 0.04, from: "edges" },
   }, "melt");
-  tl.to(face, {
-    scaleY: 1.2,
-    y: 48,
-    filter: "blur(3px)",
+  tl.to(drips, {
+    y: "+=520",
+    scaleY: 5,
     opacity: 0,
-    duration: 3,
+    duration: 2.8,
+    ease: "power2.in",
+    stagger: { each: 0.06, from: "center" },
+  }, "melt+=0.7");
+  // the plaque face slumps and droops, then fades once it's mostly gone
+  tl.to(face, {
+    scaleY: 1.55,
+    y: 84,
+    skewY: 1.5,
+    filter: "blur(4px)",
+    duration: 2.2,
     ease: "power2.in",
     transformOrigin: "top center",
   }, "melt+=0.2");
-  tl.call(() => api.setFire(false), null, "melt+=2.8"); // fire stops once it's gone
+  tl.to(face, { opacity: 0, duration: 1.4, ease: "power2.in" }, "melt+=1.9");
+  tl.call(() => api.setFire(false), null, "melt+=3");
   tl.to(heat, { v: 0, duration: 1.6, ease: "power1.in", onUpdate: applyHeat }, "melt+=2.4");
 
-  // 4) the dragon flies fully away
-  tl.addLabel("leave", "melt+=2.8");
+  // 4) the dragon drifts fully away (slower), then hides
+  tl.addLabel("leave", "melt+=3");
   tl.set(exitP, { u: 0 }, "leave");
   tl.to(exitP, {
     u: 1,
-    duration: 3.4,
+    duration: 5,
     ease: "power1.in",
     onUpdate: () => place(exit, exitP.u),
   }, "leave");
+  tl.call(() => api.setVisible(false));
 
-  // 5) empty beat — dragon gone, no plaque, bare chains
-  tl.to({}, { duration: 2.2 });
+  // 5) long empty beat — bare chains, no dragon, no plaque
+  tl.to({}, { duration: 2.6 });
 
   // 6) a fresh plaque drops in from above
   tl.addLabel("drop");
-  tl.set(face, { y: -500, scaleY: 1, opacity: 1, filter: "blur(0px)" }, "drop");
+  tl.set(face, { y: -500, scaleY: 1, skewY: 0, opacity: 1, filter: "blur(0px)" }, "drop");
   tl.to(face, { y: 0, duration: 1.6, ease: "bounce.out" }, "drop");
   tl.call(() => kick(4), null, ">-0.3"); // chains jolt as it lands
-  tl.to({}, { duration: 2 }); // settle before the loop repeats
+
+  // 7) settle — the dragon stays away a good while before re-entering
+  tl.to({}, { duration: 3 });
 
   return tl;
 }
