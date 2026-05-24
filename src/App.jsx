@@ -37,6 +37,8 @@ export default function App() {
   const handleReady = useCallback((api) => {
     window.__dragon = api;
     api.rig.position.set(40, 0, 0); // keep it hidden until the show starts
+    // let the dragon pass behind the plaque (depth-only occluder)
+    api.setOccluderTarget(document.querySelector(".plaque-face"));
     const tl = buildShow(api, swingRef.current);
     window.__tl = tl;
     // debug: ?t=SECONDS seeks + pauses the timeline at a beat for screenshots

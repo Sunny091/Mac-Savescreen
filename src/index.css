@@ -357,7 +357,7 @@
   opacity: 0;
   z-index: 3;
   pointer-events: none;
-  transition: opacity 6s ease-out;
+  transition: opacity 9s ease-out;
 }
 
 .heat-glow {
@@ -378,7 +378,7 @@
   opacity: 0;
   z-index: 0;
   pointer-events: none;
-  transition: opacity 6s ease-out;
+  transition: opacity 9s ease-out;
 }
 
 .swing.is-hot .heat,

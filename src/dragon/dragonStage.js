@@ -3,12 +3,13 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
 // Hybrid scene: a transparent WebGL canvas renders the 3D dragon over the DOM
-// plaque. The director moves `api.rig` along a flight path and calls
-// `api.rig.lookAt(...)` so the dragon faces its travel direction; the model is
-// pre-rotated inside `orient` so its head/mouth aligns with the rig's facing.
+// plaque. The director moves `api.rig` along a flight path and sets a look
+// target; the rig eases (slerps) toward facing it, so the dragon banks/turns
+// smoothly and never snaps. A depth-only occluder matched to the plaque lets
+// the dragon pass *behind* it.
 const MODEL_URL = "/dragon_flying_test.glb";
 // model is authored facing -X; rotate it so its forward aligns with rig +Z
-// (the axis Object3D.lookAt aims at the target). Tuned by screenshot.
+// (the axis a lookAt aims at the target). Tuned by screenshot.
 const MODEL_YAW = -Math.PI / 2;
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -34,7 +35,6 @@ export function createDragonStage(canvas) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 
-  // cinematic lighting: cool key + cold backlight + warm ember accent
   scene.add(new THREE.HemisphereLight(0x7f97ba, 0x05070b, 0.55));
   const key = new THREE.DirectionalLight(0xcfe0f4, 1.5);
   key.position.set(-5, 8, 6);
@@ -45,12 +45,27 @@ export function createDragonStage(canvas) {
   const ember = new THREE.PointLight(0xff7a2e, 0, 16, 2);
   scene.add(ember);
 
-  // rig (director moves + aims this); orient pre-rotates the model's forward
+  // rig (director moves it + sets lookTarget); orient pre-rotates the model
   const rig = new THREE.Group();
   const orient = new THREE.Group();
   orient.rotation.y = MODEL_YAW;
   rig.add(orient);
   scene.add(rig);
+
+  // smooth facing
+  const lookTarget = new THREE.Vector3(-1, 0, 0);
+  const facingDummy = new THREE.Object3D();
+  let facingSpeed = 5; // higher = snappier turns
+
+  // depth-only occluder matched to the plaque so the dragon can go behind it
+  const occluder = new THREE.Mesh(
+    new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial({ colorWrite: false }),
+  );
+  occluder.renderOrder = -1;
+  occluder.visible = false;
+  scene.add(occluder);
+  let occluderEl = null;
 
   let mixer = null;
   let jawBone = null;
@@ -59,7 +74,7 @@ export function createDragonStage(canvas) {
   let loaded = false;
   const clock = new THREE.Clock();
 
-  // ----------------------------------------------------- directed fire jet
+  // directed fire jet
   const fireTex = makeFireTexture();
   const fireSprites = [];
   const FIRE_N = 18;
@@ -67,7 +82,7 @@ export function createDragonStage(canvas) {
     const t = i / (FIRE_N - 1);
     const mat = new THREE.SpriteMaterial({
       map: fireTex,
-      color: new THREE.Color().setHSL(0.14 - t * 0.14, 1, 0.62 - t * 0.18),
+      color: new THREE.Color().setHSL(0.13 - t * 0.12, 1, 0.78 - t * 0.2),
       blending: THREE.AdditiveBlending,
       transparent: true,
       depthWrite: false,
@@ -83,9 +98,8 @@ export function createDragonStage(canvas) {
   }
   let firing = false;
   let fireLevel = 0;
-  const fireTarget = new THREE.Vector3(0, 0.3, 0); // plaque centre in world
+  const fireTarget = new THREE.Vector3(0, 0.3, 0);
 
-  // -------------------------------------------------------------- load GLB
   const loader = new GLTFLoader();
   const readyPromise = new Promise((resolve, reject) => {
     loader.load(
@@ -132,7 +146,6 @@ export function createDragonStage(canvas) {
     );
   });
 
-  // ----------------------------------------------------------------- render
   const mouthWorld = new THREE.Vector3();
   const mouthStart = new THREE.Vector3();
   const fdir = new THREE.Vector3();
@@ -146,6 +159,12 @@ export function createDragonStage(canvas) {
     raf = requestAnimationFrame(frame);
     const dt = Math.min(clock.getDelta(), 0.05);
     if (mixer) mixer.update(dt);
+
+    // ease facing toward the look target (smooth banked turns, no snap)
+    facingDummy.position.copy(rig.position);
+    facingDummy.up.copy(UP);
+    facingDummy.lookAt(lookTarget);
+    rig.quaternion.slerp(facingDummy.quaternion, Math.min(dt * facingSpeed, 1));
 
     jawOpenCurrent += (jawTarget - jawOpenCurrent) * Math.min(dt * 12, 1);
     if (jawBone) jawBone.rotation.x = jawRestX + jawOpenCurrent * 0.6;
@@ -167,7 +186,9 @@ export function createDragonStage(canvas) {
       perp1.normalize();
       perp2.copy(fdir).cross(perp1).normalize();
 
-      const len = Math.min(dist * 1.02, 13);
+      // overshoot past the plaque so the jet reads as a column against the
+      // dark background beyond it, not just a glow on the hot plaque
+      const len = Math.min(dist * 1.5, 16);
       const time = performance.now() * 0.001;
       const visible = fireLevel > 0.02;
       for (let i = 0; i < FIRE_N; i++) {
@@ -175,8 +196,8 @@ export function createDragonStage(canvas) {
         s.visible = visible;
         if (!visible) continue;
         const t = s.userData.t;
-        const flick = 0.6 + 0.4 * Math.sin(time * 26 + i * 1.7);
-        const spread = 0.1 + t * 0.95;
+        const flick = 0.62 + 0.38 * Math.sin(time * 26 + i * 1.7);
+        const spread = 0.08 + t * 0.85;
         const ang = time * 7 + i * 2.1;
         const o1 = (Math.sin(ang) * 0.6 + Math.sin(ang * 1.9) * 0.3) * spread;
         const o2 = Math.cos(ang * 1.3) * 0.6 * spread;
@@ -185,8 +206,8 @@ export function createDragonStage(canvas) {
           .addScaledVector(fdir, t * len)
           .addScaledVector(perp1, o1)
           .addScaledVector(perp2, o2);
-        s.scale.setScalar((0.45 + t * 1.7) * (0.8 + 0.4 * flick) * (0.5 + fireLevel * 0.7));
-        s.material.opacity = fireLevel * (1 - t * 0.5) * flick;
+        s.scale.setScalar((0.55 + t * 2) * (0.82 + 0.36 * flick) * (0.55 + fireLevel * 0.55));
+        s.material.opacity = fireLevel * (1 - t * 0.38) * flick;
       }
     }
 
@@ -194,12 +215,31 @@ export function createDragonStage(canvas) {
   }
   frame();
 
+  function updateOccluder() {
+    if (!occluderEl) return;
+    const r = occluderEl.getBoundingClientRect();
+    const W = canvas.clientWidth || window.innerWidth;
+    const H = canvas.clientHeight || window.innerHeight;
+    if (!r.width || !W) {
+      occluder.visible = false;
+      return;
+    }
+    const halfH = Math.tan(((camera.fov * Math.PI) / 180) / 2) * camera.position.z;
+    const halfW = halfH * camera.aspect;
+    const cx = ((r.left + r.width / 2) / W) * 2 - 1;
+    const cy = -(((r.top + r.height / 2) / H) * 2 - 1);
+    occluder.position.set(cx * halfW, cy * halfH, 0);
+    occluder.scale.set((r.width / W) * 2 * halfW, (r.height / H) * 2 * halfH, 1);
+    occluder.visible = true;
+  }
+
   function resize() {
     const w = canvas.clientWidth || window.innerWidth;
     const h = canvas.clientHeight || window.innerHeight;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    updateOccluder();
   }
   window.addEventListener("resize", resize);
   resize();
@@ -210,6 +250,18 @@ export function createDragonStage(canvas) {
     camera,
     rig,
     ready: readyPromise,
+    setLookTarget(x, y, z) {
+      lookTarget.set(x, y, z);
+    },
+    snapFacing() {
+      facingDummy.position.copy(rig.position);
+      facingDummy.up.copy(UP);
+      facingDummy.lookAt(lookTarget);
+      rig.quaternion.copy(facingDummy.quaternion);
+    },
+    setFacingSpeed(s) {
+      facingSpeed = s;
+    },
     setFire(on) {
       firing = !!on;
     },
@@ -218,6 +270,10 @@ export function createDragonStage(canvas) {
     },
     setFireTarget(x, y, z) {
       fireTarget.set(x, y, z);
+    },
+    setOccluderTarget(el) {
+      occluderEl = el;
+      updateOccluder();
     },
     isLoaded: () => loaded,
     dispose() {
