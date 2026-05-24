@@ -215,6 +215,9 @@ export function createDragonStage(canvas) {
   }
   frame();
 
+  // occluder sits a little in front of the plaque plane so the dragon is
+  // cleanly hidden when it passes behind (no parts poking through)
+  const OCC_Z = 0.6;
   function updateOccluder() {
     if (!occluderEl) return;
     const r = occluderEl.getBoundingClientRect();
@@ -224,11 +227,11 @@ export function createDragonStage(canvas) {
       occluder.visible = false;
       return;
     }
-    const halfH = Math.tan(((camera.fov * Math.PI) / 180) / 2) * camera.position.z;
+    const halfH = Math.tan(((camera.fov * Math.PI) / 180) / 2) * (camera.position.z - OCC_Z);
     const halfW = halfH * camera.aspect;
     const cx = ((r.left + r.width / 2) / W) * 2 - 1;
     const cy = -(((r.top + r.height / 2) / H) * 2 - 1);
-    occluder.position.set(cx * halfW, cy * halfH, 0);
+    occluder.position.set(cx * halfW, cy * halfH, OCC_Z);
     occluder.scale.set((r.width / W) * 2 * halfW, (r.height / H) * 2 * halfH, 1);
     occluder.visible = true;
   }

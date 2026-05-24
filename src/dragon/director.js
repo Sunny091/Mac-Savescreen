@@ -17,18 +17,18 @@ export function buildShow(api, swing) {
   const path = new THREE.CatmullRomCurve3(
     [
       v(9, 2.4, -1), // enter, right
-      v(3.5, 1.2, -2.2), // diving in, behind the plane
-      v(0, 0.5, -3.3), // BEHIND the plaque (occluded) — bumps it
-      v(-3.8, -0.4, 1.8), // bursts out to the front-left (big)
-      v(-2, 1.2, 3), // near front pass (biggest; overflow is fine)
-      v(4.2, 0.8, 0.6), // arc to the right side at plaque depth — fire spot
+      v(3.5, 1.4, -2.6), // diving in, behind the plane
+      v(0, 0.6, -5), // BEHIND the plaque, deep (fully hidden) — bumps it
+      v(-3.8, -0.2, 2), // bursts out to the front-left (big)
+      v(-1.5, 1, 3), // near front pass (biggest; overflow is fine)
+      v(1, 2.7, 0.9), // rise ABOVE the plaque — fire spot (breathe down)
     ],
     false,
     "catmullrom",
     0.5,
   );
   const exit = new THREE.CatmullRomCurve3(
-    [v(4.2, 0.8, 0.6), v(1, 1.6, 1.5), v(-5, 2.4, 0.5), v(-11, 3, -1)],
+    [v(1, 2.7, 0.9), v(-1, 2.6, 1.5), v(-5, 3, 0.5), v(-11, 3.2, -1)],
     false,
     "catmullrom",
     0.5,
@@ -68,13 +68,13 @@ export function buildShow(api, swing) {
   });
   tl.call(kick, [7, 4.4], 3.4); // wash as it passes behind → plaque swings
 
-  // 2) turn smoothly to face the plaque, then breathe a side-on fire jet
+  // 2) pitch down smoothly to face the plaque from above (this hides the
+  //    closed mouth — the model has no jaw bone — and breathes fire downward)
   tl.addLabel("fire");
   tl.call(() => api.setLookTarget(0, 0.3, 0), null, "fire"); // damping turns it
   tl.to({}, { duration: 1.2 }, "fire");
   tl.addLabel("blast", ">");
   tl.call(() => {
-    api.setJaw(1);
     api.setFire(true);
     kick(-9, 4.6); // recoil from the blast
   }, null, "blast");
@@ -84,7 +84,6 @@ export function buildShow(api, swing) {
   // 3) cut the fire, peel away to the left (smoothly turning)
   tl.call(() => {
     api.setFire(false);
-    api.setJaw(0);
   });
   tl.set(exitP, { u: 0 });
   tl.to(exitP, {
