@@ -100,7 +100,13 @@
           transparent 66%
         )
         0 clamp(11px, 1vw, 13px) / 100% clamp(22px, 2vw, 26px) repeat-y;
-    filter: drop-shadow(0 5px 5px rgba(0, 0, 0, 0.5));
+    /* heats to glowing orange-red with --heat (0..1), shape preserved */
+    filter: drop-shadow(0 5px 5px rgba(0, 0, 0, 0.5))
+      sepia(calc(var(--heat, 0) * 0.7))
+      saturate(calc(1 + var(--heat, 0) * 2.6))
+      hue-rotate(calc(var(--heat, 0) * -22deg))
+      brightness(calc(1 + var(--heat, 0) * 0.6))
+      drop-shadow(0 0 calc(10px * var(--heat, 0)) rgba(255, 90, 30, calc(0.85 * var(--heat, 0))));
   }
 
   /* Chains hang straight down so their tops align with the eye-bolts at
