@@ -166,11 +166,14 @@ export function buildShow(api, swing) {
 
   // 6) a fresh plaque drops in from above
   tl.addLabel("drop");
-  // a fresh plaque AND fresh chains drop in together from above
+  // a fresh plaque AND fresh chains drop in together, then hang still (no sway)
+  tl.call(() => {
+    gsap.killTweensOf(swing);
+    gsap.set(swing, { rotation: 0 });
+  }, null, "drop");
   tl.set(face, { y: -500, scaleY: 1, skewY: 0, opacity: 1, filter: "blur(0px)" }, "drop");
   tl.set(chains, { y: -500, scaleY: 1, opacity: 1 }, "drop");
-  tl.to([face, ...chains], { y: 0, duration: 1.6, ease: "bounce.out" }, "drop");
-  tl.call(() => kick(4), null, ">-0.3"); // chains jolt as it lands
+  tl.to([face, ...chains], { y: 0, duration: 1.5, ease: "power3.out" }, "drop");
 
   // 7) settle — the dragon stays away a good while before re-entering
   tl.to({}, { duration: 3 });
