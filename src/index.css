@@ -1,0 +1,474 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    font-family:
+      ui-serif,
+      Georgia,
+      Cambria,
+      "Times New Roman",
+      Times,
+      serif;
+    background: #291c15;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  html,
+  body,
+  #root {
+    width: 100%;
+    min-width: 100%;
+    height: 100%;
+    min-height: 100%;
+    margin: 0;
+  }
+
+  body {
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: geometricPrecision;
+  }
+}
+
+@layer components {
+  .signboard-stage {
+    position: relative;
+    width: min(88vw, 1460px);
+    min-height: clamp(560px, 66vh, 860px);
+    display: grid;
+    place-items: center;
+    perspective: 1200px;
+  }
+
+  .signboard-shadow {
+    position: absolute;
+    left: 50%;
+    bottom: clamp(1.2rem, 3vh, 2.5rem);
+    width: min(76vw, 1160px);
+    height: clamp(42px, 7vh, 80px);
+    border-radius: 999px;
+    background: radial-gradient(ellipse at center, rgba(39, 18, 9, 0.72), transparent 72%);
+    filter: blur(14px);
+    animation: shadowBreath 7s ease-in-out infinite;
+  }
+
+  .signboard-shell {
+    position: relative;
+    width: min(84vw, 1320px);
+    min-height: clamp(500px, 54vh, 720px);
+    transform-style: preserve-3d;
+    transition:
+      filter 420ms ease,
+      transform 420ms ease;
+    filter: drop-shadow(0 42px 58px rgba(41, 18, 7, 0.5));
+  }
+
+  .group:hover .signboard-shell {
+    filter: drop-shadow(0 46px 68px rgba(43, 19, 8, 0.55)) drop-shadow(0 0 30px rgba(255, 216, 134, 0.2));
+  }
+
+  .signboard-face {
+    position: absolute;
+    inset: clamp(42px, 5vw, 68px) clamp(16px, 3vw, 46px) clamp(28px, 4vw, 52px);
+    border-radius: 34% 31% 29% 33% / 16% 17% 15% 18%;
+    background:
+      radial-gradient(circle at 24% 18%, rgba(255, 226, 145, 0.26), transparent 20%),
+      radial-gradient(circle at 70% 88%, rgba(81, 35, 13, 0.42), transparent 30%),
+      linear-gradient(100deg, rgba(255, 235, 168, 0.18), transparent 28%),
+      linear-gradient(180deg, #a8602a 0%, #7f421d 48%, #613016 100%);
+    box-shadow:
+      inset 0 14px 24px rgba(255, 224, 145, 0.2),
+      inset 0 -28px 38px rgba(47, 19, 8, 0.62),
+      inset 20px 0 38px rgba(255, 225, 158, 0.1),
+      inset -26px 0 42px rgba(48, 19, 7, 0.42),
+      0 20px 0 #3e210f,
+      0 28px 34px rgba(38, 18, 9, 0.45);
+    overflow: hidden;
+  }
+
+  .signboard-face::before {
+    content: "";
+    position: absolute;
+    inset: 3.4%;
+    border-radius: inherit;
+    border: clamp(8px, 1.15vw, 16px) solid rgba(67, 32, 13, 0.72);
+    box-shadow:
+      inset 0 0 0 3px rgba(255, 210, 120, 0.2),
+      inset 0 0 30px rgba(35, 15, 7, 0.34),
+      0 0 0 2px rgba(255, 221, 147, 0.14);
+    pointer-events: none;
+    z-index: 7;
+  }
+
+  .signboard-face::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+      repeating-linear-gradient(7deg, transparent 0 22px, rgba(56, 25, 9, 0.12) 23px 26px),
+      radial-gradient(ellipse at 28% 45%, transparent 0 8%, rgba(48, 21, 9, 0.16) 9% 10%, transparent 11%),
+      radial-gradient(ellipse at 72% 60%, transparent 0 6%, rgba(48, 21, 9, 0.13) 7% 8%, transparent 9%);
+    mix-blend-mode: multiply;
+    opacity: 0.88;
+    pointer-events: none;
+    z-index: 3;
+  }
+
+  .plank {
+    position: absolute;
+    left: -3%;
+    right: -3%;
+    height: 34%;
+    border-radius: 999px 999px 22px 22px / 32px;
+    background:
+      linear-gradient(90deg, rgba(255, 240, 171, 0.16), transparent 28%, rgba(47, 19, 7, 0.22) 88%),
+      linear-gradient(180deg, rgba(255, 222, 134, 0.16), rgba(51, 23, 11, 0.22)),
+      repeating-linear-gradient(2deg, rgba(139, 73, 29, 0.18) 0 7px, rgba(75, 34, 15, 0.1) 8px 13px);
+    box-shadow:
+      inset 0 12px 16px rgba(255, 226, 150, 0.1),
+      inset 0 -14px 20px rgba(42, 17, 6, 0.28),
+      0 5px 11px rgba(45, 19, 9, 0.28);
+    z-index: 1;
+  }
+
+  .plank-one {
+    top: 0;
+    transform: rotate(-1.1deg);
+  }
+
+  .plank-two {
+    top: 31%;
+    transform: rotate(0.55deg);
+  }
+
+  .plank-three {
+    top: 63%;
+    transform: rotate(-0.35deg);
+  }
+
+  .beam {
+    position: absolute;
+    left: 11%;
+    right: 11%;
+    height: clamp(42px, 5vw, 72px);
+    border-radius: 999px;
+    background:
+      radial-gradient(circle at 20% 30%, rgba(255, 222, 143, 0.28), transparent 16%),
+      linear-gradient(180deg, #91501f 0%, #5a2a12 78%);
+    box-shadow:
+      inset 0 10px 14px rgba(255, 218, 130, 0.18),
+      inset 0 -15px 18px rgba(40, 16, 6, 0.42),
+      0 12px 18px rgba(38, 17, 8, 0.32);
+    z-index: 8;
+  }
+
+  .beam-top {
+    top: clamp(12px, 2.2vw, 30px);
+    transform: rotate(-1.4deg);
+  }
+
+  .beam-bottom {
+    bottom: clamp(0px, 0.8vw, 12px);
+    transform: rotate(1.1deg);
+  }
+
+  .rope {
+    position: absolute;
+    top: 0;
+    width: clamp(20px, 2.5vw, 34px);
+    height: clamp(150px, 18vh, 230px);
+    border-radius: 999px;
+    background:
+      repeating-linear-gradient(135deg, #5b341a 0 8px, #d4a46a 9px 14px, #6c3f20 15px 23px);
+    box-shadow:
+      inset 4px 0 8px rgba(255, 231, 157, 0.16),
+      inset -5px 0 10px rgba(33, 17, 8, 0.38),
+      0 10px 18px rgba(42, 18, 7, 0.28);
+    z-index: 9;
+  }
+
+  .rope-left {
+    left: 18%;
+    transform: rotate(7deg);
+  }
+
+  .rope-right {
+    right: 18%;
+    transform: rotate(-7deg);
+  }
+
+  .message-panel {
+    position: absolute;
+    inset: 17% 12% 18%;
+    z-index: 9;
+    display: grid;
+    place-items: center;
+    border-radius: 30% 29% 28% 31% / 14% 15% 16% 14%;
+    background:
+      radial-gradient(circle at 50% 5%, rgba(255, 230, 160, 0.16), transparent 24%),
+      linear-gradient(180deg, rgba(120, 59, 22, 0.24), rgba(52, 22, 9, 0.18));
+    box-shadow:
+      inset 0 12px 28px rgba(39, 17, 7, 0.38),
+      inset 0 -10px 20px rgba(255, 206, 115, 0.08);
+    padding: clamp(1.8rem, 4vw, 4.2rem);
+  }
+
+  .message-text {
+    margin: 0;
+    color: #fff0b8;
+    text-align: center;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+    letter-spacing: 0;
+    text-shadow:
+      0 3px 0 rgba(61, 26, 8, 0.9),
+      0 7px 15px rgba(28, 13, 5, 0.62),
+      0 0 22px rgba(255, 214, 124, 0.2);
+  }
+
+  .grain {
+    position: absolute;
+    height: 5px;
+    border-radius: 999px;
+    background: rgba(52, 23, 9, 0.3);
+    box-shadow:
+      80px 14px 0 rgba(255, 220, 139, 0.1),
+      180px -8px 0 rgba(58, 25, 9, 0.2),
+      330px 12px 0 rgba(255, 232, 151, 0.08),
+      460px -6px 0 rgba(51, 23, 9, 0.22);
+    z-index: 5;
+  }
+
+  .grain-a {
+    top: 24%;
+    left: 10%;
+    width: 42%;
+    transform: rotate(-1deg);
+  }
+
+  .grain-b {
+    top: 52%;
+    right: 9%;
+    width: 48%;
+    transform: rotate(0.7deg);
+  }
+
+  .grain-c {
+    bottom: 18%;
+    left: 16%;
+    width: 34%;
+    transform: rotate(-0.45deg);
+  }
+
+  .vine {
+    position: absolute;
+    z-index: 12;
+    width: clamp(90px, 12vw, 150px);
+    height: clamp(150px, 18vw, 230px);
+    border: solid rgba(54, 100, 41, 0.78);
+    filter: drop-shadow(0 6px 8px rgba(38, 18, 8, 0.3));
+  }
+
+  .vine::before,
+  .vine::after {
+    content: "";
+    position: absolute;
+    width: clamp(18px, 2vw, 30px);
+    height: clamp(12px, 1.4vw, 21px);
+    border-radius: 999px 0 999px 0;
+    background:
+      linear-gradient(135deg, rgba(170, 216, 94, 0.92), rgba(47, 107, 42, 0.95));
+    box-shadow:
+      22px 34px 0 -2px rgba(107, 157, 54, 0.94),
+      -12px 68px 0 -3px rgba(144, 190, 73, 0.88),
+      28px 105px 0 -3px rgba(87, 139, 48, 0.92);
+  }
+
+  .vine-left {
+    left: -1%;
+    top: 10%;
+    border-width: 0 0 0 6px;
+    border-radius: 0 0 0 92%;
+    transform: rotate(-11deg);
+  }
+
+  .vine-left::before {
+    left: 8px;
+    top: 14px;
+    transform: rotate(14deg);
+  }
+
+  .vine-left::after {
+    left: 26px;
+    top: 34px;
+    transform: scaleX(-1) rotate(18deg);
+  }
+
+  .vine-right {
+    right: -1%;
+    top: 8%;
+    border-width: 0 6px 0 0;
+    border-radius: 0 0 92% 0;
+    transform: rotate(10deg);
+  }
+
+  .vine-right::before {
+    right: 8px;
+    top: 18px;
+    transform: scaleX(-1) rotate(12deg);
+  }
+
+  .vine-right::after {
+    right: 28px;
+    top: 45px;
+    transform: rotate(18deg);
+  }
+
+  .corner-bloom {
+    position: absolute;
+    z-index: 13;
+    width: clamp(110px, 12vw, 155px);
+    height: clamp(82px, 9vw, 120px);
+    filter: drop-shadow(0 8px 10px rgba(36, 16, 7, 0.28));
+  }
+
+  .corner-bloom span {
+    position: absolute;
+    width: clamp(24px, 2.8vw, 38px);
+    height: clamp(24px, 2.8vw, 38px);
+    border-radius: 50%;
+    background:
+      radial-gradient(circle at 38% 36%, #fff6c5 0 18%, #f6cf6f 19% 30%, #df7b63 31% 100%);
+    box-shadow:
+      30px 14px 0 -5px #f5dd8a,
+      60px 2px 0 -7px #d06f80,
+      86px 30px 0 -9px #f3c552;
+  }
+
+  .corner-bloom-left {
+    left: 5%;
+    top: 6%;
+    transform: rotate(-10deg);
+  }
+
+  .corner-bloom-left span:nth-child(1) {
+    left: 0;
+    top: 24px;
+  }
+
+  .corner-bloom-left span:nth-child(2) {
+    left: 42px;
+    top: 5px;
+    transform: scale(0.78);
+  }
+
+  .corner-bloom-left span:nth-child(3) {
+    left: 70px;
+    top: 46px;
+    transform: scale(0.64);
+  }
+
+  .corner-bloom-right {
+    right: 6%;
+    bottom: 8%;
+    transform: scaleX(-1) rotate(-8deg);
+  }
+
+  .corner-bloom-right span:nth-child(1) {
+    left: 4px;
+    top: 26px;
+  }
+
+  .corner-bloom-right span:nth-child(2) {
+    left: 46px;
+    top: 8px;
+    transform: scale(0.72);
+  }
+
+  .corner-bloom-right span:nth-child(3) {
+    left: 78px;
+    top: 48px;
+    transform: scale(0.58);
+  }
+
+  .mushroom {
+    position: absolute;
+    z-index: 14;
+    width: clamp(42px, 4vw, 64px);
+    height: clamp(42px, 4vw, 66px);
+    filter: drop-shadow(0 7px 8px rgba(34, 15, 7, 0.28));
+  }
+
+  .mushroom::before {
+    content: "";
+    position: absolute;
+    left: 12%;
+    top: 0;
+    width: 76%;
+    height: 48%;
+    border-radius: 999px 999px 12px 12px;
+    background:
+      radial-gradient(circle at 32% 35%, #ffe8a9 0 9%, transparent 10%),
+      radial-gradient(circle at 62% 25%, #ffd28a 0 8%, transparent 9%),
+      linear-gradient(180deg, #e55342, #9f2f2c);
+  }
+
+  .mushroom::after {
+    content: "";
+    position: absolute;
+    left: 34%;
+    bottom: 0;
+    width: 30%;
+    height: 56%;
+    border-radius: 12px 12px 15px 15px;
+    background: linear-gradient(180deg, #f8d89d, #b97a50);
+  }
+
+  .mushroom-left {
+    left: 9%;
+    bottom: 11%;
+    transform: rotate(-10deg);
+  }
+
+  .mushroom-right {
+    right: 10%;
+    top: 14%;
+    transform: rotate(12deg) scale(0.82);
+  }
+}
+
+@media (orientation: portrait) {
+  .signboard-stage {
+    width: min(92vw, 880px);
+    min-height: min(62vh, 820px);
+  }
+
+  .signboard-shell {
+    width: min(90vw, 840px);
+    min-height: clamp(390px, 42vh, 610px);
+  }
+
+  .signboard-face {
+    inset: clamp(40px, 7vw, 62px) clamp(10px, 2.8vw, 34px) clamp(30px, 5vw, 48px);
+  }
+
+  .message-panel {
+    inset: 19% 10% 18%;
+    padding: clamp(1.4rem, 5vw, 3rem);
+  }
+
+  .rope-left {
+    left: 16%;
+  }
+
+  .rope-right {
+    right: 16%;
+  }
+}
