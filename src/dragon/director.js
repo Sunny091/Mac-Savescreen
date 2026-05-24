@@ -14,6 +14,7 @@ export function buildShow(api, swing) {
   const face = swing.querySelector(".plaque-face");
   const drips = swing.querySelectorAll(".drip");
   const pool = swing.querySelector(".molten-pool");
+  const chains = swing.querySelectorAll(".chain");
 
   const v = (x, y, z) => new THREE.Vector3(x, y, z);
   // front only, fewer swoops than before
@@ -72,6 +73,7 @@ export function buildShow(api, swing) {
   tl.set(flyP, { u: 0 });
   tl.set(heat, { v: 0 });
   tl.set(face, { y: 0, scaleY: 1, skewY: 0, opacity: 1, filter: "blur(0px)" });
+  tl.set(chains, { y: 0, scaleY: 1, opacity: 1 });
   tl.set(drips, { opacity: 0, y: 0, scaleY: 0.4 });
   tl.set(pool, { opacity: 0, y: 0 });
   tl.call(applyHeat);
@@ -136,6 +138,15 @@ export function buildShow(api, swing) {
     transformOrigin: "top center",
   }, "melt+=0.2");
   tl.to(face, { opacity: 0, duration: 1.4, ease: "power2.in" }, "melt+=1.9");
+  // the chains melt too: stretch/droop from the eye-bolts, then fade
+  tl.to(chains, {
+    scaleY: 1.9,
+    y: 24,
+    duration: 2.2,
+    ease: "power2.in",
+    transformOrigin: "top center",
+  }, "melt+=0.3");
+  tl.to(chains, { opacity: 0, duration: 1.4, ease: "power2.in" }, "melt+=2");
   tl.call(() => api.setFire(false), null, "melt+=3");
   tl.to(heat, { v: 0, duration: 1.6, ease: "power1.in", onUpdate: applyHeat }, "melt+=2.4");
 
@@ -155,8 +166,10 @@ export function buildShow(api, swing) {
 
   // 6) a fresh plaque drops in from above
   tl.addLabel("drop");
+  // a fresh plaque AND fresh chains drop in together from above
   tl.set(face, { y: -500, scaleY: 1, skewY: 0, opacity: 1, filter: "blur(0px)" }, "drop");
-  tl.to(face, { y: 0, duration: 1.6, ease: "bounce.out" }, "drop");
+  tl.set(chains, { y: -500, scaleY: 1, opacity: 1 }, "drop");
+  tl.to([face, ...chains], { y: 0, duration: 1.6, ease: "bounce.out" }, "drop");
   tl.call(() => kick(4), null, ">-0.3"); // chains jolt as it lands
 
   // 7) settle — the dragon stays away a good while before re-entering
