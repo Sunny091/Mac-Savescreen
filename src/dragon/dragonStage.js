@@ -189,9 +189,8 @@ export function createDragonStage(canvas) {
       perp1.normalize();
       perp2.copy(fdir).cross(perp1).normalize();
 
-      // overshoot past the plaque so the jet reads as a column against the
-      // dark background beyond it, not just a glow on the hot plaque
-      const len = Math.min(dist * 1.5, 16);
+      // reach a little past the plaque centre so the jet lands on it
+      const len = Math.min(dist * 1.22, 15);
       const time = performance.now() * 0.001;
       const visible = fireLevel > 0.02;
       for (let i = 0; i < FIRE_N; i++) {
@@ -213,6 +212,10 @@ export function createDragonStage(canvas) {
         s.material.opacity = fireLevel * (1 - t * 0.38) * flick;
       }
     }
+
+    // while the dragon is behind, track the plaque every frame so the occluder
+    // follows it as it swings (otherwise the dragon pokes through during sway)
+    if (occluderEnabled && occluderEl) updateOccluder();
 
     renderer.render(scene, camera);
   }
@@ -237,6 +240,10 @@ export function createDragonStage(canvas) {
     occluder.position.set(cx * halfW, cy * halfH, OCC_Z);
     occluder.scale.set((r.width / W) * 2 * halfW, (r.height / H) * 2 * halfH, 1);
     occluder.visible = occluderEnabled;
+
+    // aim the fire at the true plaque centre (world z ≈ 0)
+    const halfH0 = Math.tan(((camera.fov * Math.PI) / 180) / 2) * camera.position.z;
+    fireTarget.set(cx * halfH0 * camera.aspect, cy * halfH0, 0);
   }
 
   function resize() {
