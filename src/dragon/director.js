@@ -1,12 +1,10 @@
 import gsap from "gsap";
 
-// Master cinematic loop. The dragon follows a 3D path and eases (slerps) toward
-// a moving look target, so it banks and turns smoothly and never flies
-// backward or snaps. It swoops *behind* the plaque (depth occluder hides it,
-// and the wash sets the plaque swinging), bursts to the front, then turns
-// side-on and breathes a fire jet you can actually see as a column.
-//   fly in → behind the plaque (sway) → burst to front → turn → fire jet →
-//   plaque glows red → peel away → slow cool → repeat.
+// Master cinematic loop. The dragon stays in FRONT of the plaque and swoops
+// around it several times (up/down/left/right, near/far), easing toward a
+// moving look target so it banks and turns smoothly. Close passes set the
+// plaque swinging; then it settles upper-right and breathes fire whose burn
+// time builds the plaque's redness proportionally, followed by a slow cool.
 export function buildShow(api, swing) {
   const THREE = api.THREE;
   const rig = api.rig;
@@ -14,38 +12,36 @@ export function buildShow(api, swing) {
   api.setFacingSpeed(4.5);
 
   const v = (x, y, z) => new THREE.Vector3(x, y, z);
+  // all in front (z stays positive) — several up/down/left/right swoops
   const path = new THREE.CatmullRomCurve3(
     [
-      v(9, 2.4, -1), // enter, right
-      v(3.5, 1.4, -2.6), // diving in, behind the plane
-      v(0, 0.6, -5), // BEHIND the plaque, deep (fully hidden) — bumps it
-      v(-3.8, -0.2, 2), // bursts out to the front-left (big)
-      v(-1.5, 1, 3), // near front pass (biggest; overflow is fine)
-      v(4.5, 2.2, 1.3), // upper-RIGHT of the plaque — fire spot (clear of it)
+      v(9, 3, 1.5), // enter upper-right
+      v(2.5, 2.6, 3.2), // swoop in near the top
+      v(-4.5, 1, 1.6), // sweep left
+      v(-5, -1.2, 3), // dive lower-left (near, big)
+      v(-0.5, -1.8, 2), // bottom centre (close pass)
+      v(4.5, -0.6, 1.6), // lower-right
+      v(5, 1.6, 3.4), // up the right (near)
+      v(0.5, 2.9, 2), // over the top centre
+      v(-4.5, 1.4, 1.5), // back left, high
+      v(-1.5, -0.6, 3.4), // down-left, near
+      v(3.5, 0.4, 2), // swing back right
+      v(4.8, 2.2, 1.4), // upper-right — fire spot
     ],
     false,
     "catmullrom",
     0.5,
   );
   const exit = new THREE.CatmullRomCurve3(
-    [v(4.5, 2.2, 1.3), v(2, 2.6, 1.5), v(-5, 3, 0.5), v(-11, 3.2, -1)],
+    [v(4.8, 2.2, 1.4), v(2, 2.6, 2), v(-5, 3, 1.5), v(-12, 3.2, 1)],
     false,
     "catmullrom",
     0.5,
   );
 
-  const ahead = new THREE.Vector3();
-  const place = (curve, u) => {
-    const uu = Math.min(Math.max(u, 0), 1);
-    curve.getPointAt(uu, rig.position);
-    curve.getPointAt(Math.min(uu + 0.02, 1), ahead);
-    api.setLookTarget(ahead.x, ahead.y, ahead.z);
-    // occlude only while genuinely behind the plaque plane (avoids clipping
-    // the big near/fire poses in front of it)
-    api.setOccluderEnabled(rig.position.z < 0.5);
-  };
-
-  const kick = (deg, settle = 4) => {
+  const plaqueC = v(0, 0, 0);
+  let lastKick = -10;
+  const kick = (deg, settle = 3.2) => {
     gsap.killTweensOf(swing);
     gsap
       .timeline()
@@ -53,41 +49,60 @@ export function buildShow(api, swing) {
       .to(swing, { rotation: 0, duration: settle, ease: "elastic.out(1, 0.32)" });
   };
 
+  const ahead = new THREE.Vector3();
+  const place = (curve, u) => {
+    const uu = Math.min(Math.max(u, 0), 1);
+    curve.getPointAt(uu, rig.position);
+    curve.getPointAt(Math.min(uu + 0.02, 1), ahead);
+    api.setLookTarget(ahead.x, ahead.y, ahead.z);
+    api.setOccluderEnabled(rig.position.z < 0.5); // stays off — always in front
+    // wing-wash: sway the plaque whenever the dragon swoops close to it
+    const d = rig.position.distanceTo(plaqueC);
+    const now = performance.now() / 1000;
+    if (d < 3.3 && now - lastKick > 2.2) {
+      kick(d < 2.6 ? 6 : 4);
+      lastKick = now;
+    }
+  };
+
+  // redness is driven by --heat (0..1) on the plaque, set every frame
+  const heat = { v: 0 };
+  const applyHeat = () => swing.style.setProperty("--heat", heat.v.toFixed(3));
+
   const flyP = { u: 0 };
   const exitP = { u: 0 };
   const tl = gsap.timeline({ repeat: -1 });
 
-  // 1) enter, dive behind the plaque, burst to the front
+  // 1) enter + swoop around the front several times
   tl.set(flyP, { u: 0 });
+  tl.set(heat, { v: 0 });
+  tl.call(applyHeat);
   tl.call(() => {
     place(path, 0);
     api.snapFacing();
   });
   tl.to(flyP, {
     u: 1,
-    duration: 8.5,
+    duration: 15,
     ease: "power1.inOut",
     onUpdate: () => place(path, flyP.u),
   });
-  tl.call(kick, [7, 4.4], 3.4); // wash as it passes behind → plaque swings
 
-  // 2) pitch down smoothly to face the plaque from above (this hides the
-  //    closed mouth — the model has no jaw bone — and breathes fire downward)
+  // 2) settle upper-right and turn to face the plaque centre
   tl.addLabel("fire");
-  tl.call(() => api.setLookTarget(0, 0.3, 0), null, "fire"); // damping turns it
+  tl.call(() => api.setLookTarget(0, 0.3, 0), null, "fire");
   tl.to({}, { duration: 1.2 }, "fire");
+
+  // 3) breathe fire — redness builds in proportion to the burn time
   tl.addLabel("blast", ">");
   tl.call(() => {
     api.setFire(true);
-    kick(-9, 4.6); // recoil from the blast
+    kick(-9, 4.6); // recoil
   }, null, "blast");
-  tl.call(() => swing.classList.add("is-hot"), null, "blast+=0.4");
-  tl.to({}, { duration: 4 }, "blast"); // longer fire
+  tl.to(heat, { v: 1, duration: 4.2, ease: "power1.in", onUpdate: applyHeat }, "blast");
 
-  // 3) cut the fire, peel away to the left (smoothly turning)
-  tl.call(() => {
-    api.setFire(false);
-  });
+  // 4) cut the fire, peel away while the plaque slowly cools (concurrently)
+  tl.call(() => api.setFire(false));
   tl.set(exitP, { u: 0 });
   tl.to(exitP, {
     u: 1,
@@ -95,10 +110,8 @@ export function buildShow(api, swing) {
     ease: "power1.in",
     onUpdate: () => place(exit, exitP.u),
   });
-
-  // 4) slow cool-down (CSS handles the fade once the class is gone), then loop
-  tl.call(() => swing.classList.remove("is-hot"), null, "<+=0.5");
-  tl.to({}, { duration: 5 });
+  tl.to(heat, { v: 0, duration: 9, ease: "power2.out", onUpdate: applyHeat }, "<");
+  tl.to({}, { duration: 1.5 }); // small beat before the loop repeats
 
   return tl;
 }
