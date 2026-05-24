@@ -332,6 +332,73 @@
   }
 }
 
+/* Pendulum group: chains + plaque face swing about the eye-bolt line.
+   The anchors stay outside it (fixed to the ceiling). GSAP rotates this. */
+.swing {
+  position: absolute;
+  inset: 0;
+  transform-origin: top center;
+  will-change: transform;
+}
+
+/* heated-metal surface tint (screen-blended emission) + outer glow halo */
+.heat {
+  position: absolute;
+  inset: 0;
+  border-radius: clamp(14px, 1.6vw, 22px);
+  background: radial-gradient(
+    ellipse at 50% 56%,
+    rgba(255, 244, 212, 0.95),
+    rgba(255, 120, 42, 0.85) 34%,
+    rgba(202, 44, 14, 0.72) 66%,
+    rgba(120, 16, 6, 0.5) 100%
+  );
+  mix-blend-mode: screen;
+  opacity: 0;
+  z-index: 3;
+  pointer-events: none;
+  transition: opacity 6s ease-out;
+}
+
+.heat-glow {
+  position: absolute;
+  left: 50%;
+  top: 52%;
+  width: 116%;
+  height: 124%;
+  transform: translate(-50%, -50%);
+  border-radius: 42%;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(255, 96, 34, 0.55),
+    rgba(202, 44, 12, 0.26) 46%,
+    transparent 70%
+  );
+  filter: blur(46px);
+  opacity: 0;
+  z-index: 0;
+  pointer-events: none;
+  transition: opacity 6s ease-out;
+}
+
+.swing.is-hot .heat,
+.swing.is-hot .heat-glow {
+  opacity: 1;
+  transition: opacity 1.1s ease-in;
+}
+
+/* ----------------------------------------------------------------------
+   3D dragon overlay (transparent WebGL canvas above the plaque)
+---------------------------------------------------------------------- */
+.dragon-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 20;
+  pointer-events: none;
+}
+
 @media (orientation: portrait) {
   .plaque-stage {
     width: min(92vw, 880px);

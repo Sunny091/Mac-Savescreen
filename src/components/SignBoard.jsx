@@ -31,7 +31,7 @@ function getTextMetrics(message) {
   };
 }
 
-export default function SignBoard({ messageUrl = "/message.txt" }) {
+export default function SignBoard({ messageUrl = "/message.txt", swingRef }) {
   const [message, setMessage] = useState(FALLBACK_MESSAGE);
 
   useEffect(() => {
@@ -75,27 +75,33 @@ export default function SignBoard({ messageUrl = "/message.txt" }) {
       <article className="plaque-shell animate-boardFloat" aria-label="Cast-iron message plaque">
         <div className="anchor anchor-left" aria-hidden="true" />
         <div className="anchor anchor-right" aria-hidden="true" />
-        <div className="chain chain-left" aria-hidden="true" />
-        <div className="chain chain-right" aria-hidden="true" />
 
-        <div className="plaque-face">
-          <div className="plaque-bevel" aria-hidden="true" />
-          <div className="weathering" aria-hidden="true" />
+        {/* everything below the eye-bolts swings as a pendulum */}
+        <div className="swing" ref={swingRef}>
+          <div className="chain chain-left" aria-hidden="true" />
+          <div className="chain chain-right" aria-hidden="true" />
+          <div className="heat-glow" aria-hidden="true" />
 
-          <span className="nick nick-top" aria-hidden="true" />
-          <span className="nick nick-right" aria-hidden="true" />
-          <span className="nick nick-bottom" aria-hidden="true" />
-          <span className="gouge" aria-hidden="true" />
+          <div className="plaque-face">
+            <div className="plaque-bevel" aria-hidden="true" />
+            <div className="weathering" aria-hidden="true" />
+            <div className="heat" aria-hidden="true" />
 
-          <div className="rivet rivet-tl" aria-hidden="true" />
-          <div className="rivet rivet-tr" aria-hidden="true" />
-          <div className="rivet rivet-bl" aria-hidden="true" />
-          <div className="rivet rivet-br" aria-hidden="true" />
+            <span className="nick nick-top" aria-hidden="true" />
+            <span className="nick nick-right" aria-hidden="true" />
+            <span className="nick nick-bottom" aria-hidden="true" />
+            <span className="gouge" aria-hidden="true" />
 
-          <div className="message-panel">
-            <p className="message-text" style={textStyle}>
-              {message}
-            </p>
+            <div className="rivet rivet-tl" aria-hidden="true" />
+            <div className="rivet rivet-tr" aria-hidden="true" />
+            <div className="rivet rivet-bl" aria-hidden="true" />
+            <div className="rivet rivet-br" aria-hidden="true" />
+
+            <div className="message-panel">
+              <p className="message-text" style={textStyle}>
+                {message}
+              </p>
+            </div>
           </div>
         </div>
       </article>

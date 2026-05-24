@@ -8,3 +8,9 @@ __pycache__/
 # macOS junk
 .DS_Store
 ._*
+
+# Large 3D source assets / tooling (kept on disk but not committed)
+*.glb
+*.dmg
+*.zip
+/dragon-flying-test/

@@ -1,4 +1,7 @@
+import { useCallback, useRef } from "react";
 import SignBoard from "./components/SignBoard.jsx";
+import DragonStage from "./components/DragonStage.jsx";
+import { buildShow } from "./dragon/director.js";
 
 const motes = Array.from({ length: 16 }, (_, index) => ({
   id: index,
@@ -29,6 +32,22 @@ function AmbientMotes() {
 }
 
 export default function App() {
+  const swingRef = useRef(null);
+
+  const handleReady = useCallback((api) => {
+    window.__dragon = api;
+    api.rig.position.set(40, 0, 0); // keep it hidden until the show starts
+    const tl = buildShow(api, swingRef.current);
+    window.__tl = tl;
+    // debug: ?t=SECONDS seeks + pauses the timeline at a beat for screenshots
+    // (suppressEvents=false so fire/heat/jaw .call()s actually fire)
+    const t = new URLSearchParams(window.location.search).get("t");
+    if (t !== null) {
+      tl.seek(parseFloat(t), false);
+      tl.pause();
+    }
+  }, []);
+
   return (
     <main className="relative min-h-screen overflow-hidden bg-[#070a0f] text-[#c6d1de]">
       {/* cold cinematic depth */}
@@ -40,11 +59,14 @@ export default function App() {
       <AmbientMotes />
 
       <section className="relative z-10 flex min-h-screen items-center justify-center px-5 py-10 sm:px-8 lg:px-12">
-        <SignBoard messageUrl="/message.txt" />
+        <SignBoard messageUrl="/message.txt" swingRef={swingRef} />
       </section>
 
       {/* vignette to darken the edges */}
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_52%,rgba(3,5,9,0.62)_100%)]" />
+
+      {/* 3D dragon overlay */}
+      <DragonStage onReady={handleReady} />
     </main>
   );
 }
