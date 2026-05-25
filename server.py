@@ -16,6 +16,62 @@ PUBLIC_MESSAGE = os.path.join(HERE, "public", "message.txt")
 LEGACY_MESSAGE = os.path.join(HERE, "message.txt")
 DIST = os.path.join(HERE, "dist")
 
+# Desktop sticky-note editor for the message. Open http://127.0.0.1:8765/edit
+# (ideally as a small always-on-top app window); typing auto-saves to
+# public/message.txt and the screensaver picks it up within ~2.5s.
+EDIT_PAGE = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>\U0001F4DD message</title>
+<style>
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: linear-gradient(160deg, #fde68a 0%, #fcd34d 100%);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    display: flex; flex-direction: column;
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,0.06);
+  }
+  header {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 7px 12px; font-size: 12px; color: #7a6406;
+    -webkit-user-select: none; user-select: none; cursor: default;
+  }
+  #status { font-size: 11px; color: #9a8112; }
+  textarea {
+    flex: 1; width: 100%; box-sizing: border-box;
+    border: 0; outline: 0; resize: none; background: transparent;
+    padding: 4px 16px 18px; color: #3f3406;
+    font-family: inherit; font-size: 19px; line-height: 1.45;
+  }
+  textarea::placeholder { color: #b59a2e; }
+</style>
+</head>
+<body>
+  <header><span>\U0001F4DD message.txt</span><span id="status">—</span></header>
+  <textarea id="t" placeholder="Type your screensaver message…" autofocus
+            spellcheck="false"></textarea>
+<script>
+  const t = document.getElementById("t");
+  const s = document.getElementById("status");
+  fetch("/message.txt?_=" + Date.now(), { cache: "no-store" })
+    .then(r => r.text()).then(x => { t.value = x; t.focus(); });
+  let timer;
+  function save() {
+    s.textContent = "saving…";
+    fetch("/message", { method: "POST", headers: { "Content-Type": "text/plain" }, body: t.value })
+      .then(r => { s.textContent = r.ok ? "saved ✓" : "error"; })
+      .catch(() => { s.textContent = "offline"; });
+  }
+  t.addEventListener("input", () => {
+    clearTimeout(timer); s.textContent = "…"; timer = setTimeout(save, 400);
+  });
+</script>
+</body>
+</html>
+"""
+
 
 def static_root() -> str:
     """Resolve the static root fresh on every request.
@@ -96,8 +152,41 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Origin", "*")
         super().end_headers()
 
+    def do_POST(self):
+        u = urlparse(self.path)
+        if u.path == "/message":
+            try:
+                length = int(self.headers.get("Content-Length", "0") or "0")
+            except ValueError:
+                length = 0
+            body = self.rfile.read(length) if length > 0 else b""
+            try:
+                os.makedirs(os.path.dirname(PUBLIC_MESSAGE), exist_ok=True)
+                with open(PUBLIC_MESSAGE, "wb") as message_file:
+                    message_file.write(body)
+            except OSError:
+                self.send_response(500)
+                self.end_headers()
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(b"ok")
+            return
+        self.send_response(404)
+        self.end_headers()
+
     def do_GET(self):
         u = urlparse(self.path)
+        if u.path in ("/edit", "/edit/"):
+            payload = EDIT_PAGE.encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+            return
+
         if u.path == "/message.txt":
             message_path = PUBLIC_MESSAGE if os.path.exists(PUBLIC_MESSAGE) else LEGACY_MESSAGE
             try:
