@@ -14,3 +14,7 @@ __pycache__/
 *.dmg
 *.zip
 /dragon-flying-test/
+
+# Prebuilt per-version screensaver builds + active pointer (runtime)
+versions/dist-*/
+versions/active

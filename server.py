@@ -16,47 +16,102 @@ PUBLIC_MESSAGE = os.path.join(HERE, "public", "message.txt")
 LEGACY_MESSAGE = os.path.join(HERE, "message.txt")
 DIST = os.path.join(HERE, "dist")
 
-# Desktop sticky-note editor for the message. Open http://127.0.0.1:8765/edit
-# (ideally as a small always-on-top app window); typing auto-saves to
-# public/message.txt and the screensaver picks it up within ~2.5s.
-EDIT_PAGE = """<!doctype html>
+# Version switching: the active version is just a pointer file; the server
+# serves versions/dist-<version>/. No git checkout at runtime (robust).
+VERSIONS_DIR = os.path.join(HERE, "versions")
+ACTIVE_FILE = os.path.join(VERSIONS_DIR, "active")
+VALID_VERSIONS = ("dragon", "terminal")
+
+
+def active_version() -> str:
+    try:
+        with open(ACTIVE_FILE) as handle:
+            value = handle.read().strip()
+        if value in VALID_VERSIONS:
+            return value
+    except OSError:
+        pass
+    return "dragon"
+
+
+def set_active_version(value: str) -> bool:
+    if value not in VALID_VERSIONS:
+        return False
+    try:
+        os.makedirs(VERSIONS_DIR, exist_ok=True)
+        with open(ACTIVE_FILE, "w") as handle:
+            handle.write(value)
+        return True
+    except OSError:
+        return False
+
+# All-in-one control panel. Open http://127.0.0.1:8765/edit as a small app
+# window: a version toggle (dragon / terminal) and the screensaver message.
+# Switching the version makes the open screensaver auto-reload; typing
+# auto-saves the message. Localhost-only, no permissions needed.
+CONTROL_PAGE = """<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>\U0001F4DD message</title>
+<title>\U0001F409 screensaver</title>
 <style>
   html, body { margin: 0; height: 100%; }
   body {
-    background: linear-gradient(160deg, #fde68a 0%, #fcd34d 100%);
+    background: linear-gradient(165deg, #1b2230 0%, #0d121a 100%);
+    color: #cdd7e4;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     display: flex; flex-direction: column;
-    box-shadow: inset 0 0 0 1px rgba(0,0,0,0.06);
   }
-  header {
-    display: flex; justify-content: space-between; align-items: center;
-    padding: 7px 12px; font-size: 12px; color: #7a6406;
-    -webkit-user-select: none; user-select: none; cursor: default;
+  .lbl {
+    padding: 11px 14px 4px; font-size: 10.5px; letter-spacing: 0.07em;
+    color: #6b7c91; text-transform: uppercase;
+    -webkit-user-select: none; user-select: none;
   }
-  #status { font-size: 11px; color: #9a8112; }
+  .seg { display: flex; gap: 7px; padding: 0 12px; }
+  .seg button {
+    flex: 1 1 0; min-width: 0; white-space: nowrap;
+    padding: 10px 4px; border: 1px solid #2c3a4d; border-radius: 11px;
+    background: #141b26; color: #9fb0c4; font-size: 13.5px; cursor: pointer;
+    transition: background .15s, color .15s, border-color .15s;
+  }
+  .seg button.on { background: #2a6cf0; border-color: #2a6cf0; color: #fff; font-weight: 600; }
   textarea {
-    flex: 1; width: 100%; box-sizing: border-box;
-    border: 0; outline: 0; resize: none; background: transparent;
-    padding: 4px 16px 18px; color: #3f3406;
-    font-family: inherit; font-size: 19px; line-height: 1.45;
+    flex: 1; margin: 4px 12px 6px; box-sizing: border-box;
+    border: 1px solid #2c3a4d; border-radius: 11px; background: #0b1019;
+    color: #e7eef7; resize: none; outline: 0; padding: 11px 13px;
+    font-family: inherit; font-size: 17px; line-height: 1.45;
   }
-  textarea::placeholder { color: #b59a2e; }
+  textarea::placeholder { color: #4f6075; }
+  #status { padding: 0 14px 10px; font-size: 11px; color: #6b7c91; min-height: 14px; }
 </style>
 </head>
 <body>
-  <header><span>\U0001F4DD message.txt</span><span id="status">—</span></header>
-  <textarea id="t" placeholder="Type your screensaver message…" autofocus
-            spellcheck="false"></textarea>
+  <div class="lbl">version</div>
+  <div class="seg">
+    <button id="v-dragon" onclick="setVer('dragon')">\U0001F409 Dragon</button>
+    <button id="v-terminal" onclick="setVer('terminal')">\U0001F4BB Terminal</button>
+  </div>
+  <div class="lbl">message</div>
+  <textarea id="t" placeholder="Type the screensaver message…" spellcheck="false"></textarea>
+  <div id="status">—</div>
 <script>
   const t = document.getElementById("t");
   const s = document.getElementById("status");
+  function paintVer(v) {
+    document.getElementById("v-dragon").classList.toggle("on", v === "dragon");
+    document.getElementById("v-terminal").classList.toggle("on", v === "terminal");
+  }
+  fetch("/version").then(r => r.text()).then(v => paintVer(v.trim()));
+  function setVer(v) {
+    paintVer(v);
+    s.textContent = "switching…";
+    fetch("/version", { method: "POST", headers: { "Content-Type": "text/plain" }, body: v })
+      .then(r => { s.textContent = r.ok ? "now showing: " + v : "error"; })
+      .catch(() => { s.textContent = "offline"; });
+  }
   fetch("/message.txt?_=" + Date.now(), { cache: "no-store" })
-    .then(r => r.text()).then(x => { t.value = x; t.focus(); });
+    .then(r => r.text()).then(x => { t.value = x; });
   let timer;
   function save() {
     s.textContent = "saving…";
@@ -74,12 +129,10 @@ EDIT_PAGE = """<!doctype html>
 
 
 def static_root() -> str:
-    """Resolve the static root fresh on every request.
-
-    Switching versions deletes and recreates ./dist; resolving here (instead
-    of os.chdir() once at startup) keeps the running server pointed at the
-    live directory, so a version switch no longer strands it on a deleted dir.
-    """
+    """Serve the active version's build, resolved fresh on every request."""
+    version_dir = os.path.join(VERSIONS_DIR, "dist-" + active_version())
+    if os.path.isdir(version_dir):
+        return version_dir
     return DIST if os.path.isdir(DIST) else HERE
 
 RESET_SECONDS = 30.0
@@ -173,15 +226,38 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(b"ok")
             return
+
+        if u.path == "/version":
+            try:
+                length = int(self.headers.get("Content-Length", "0") or "0")
+            except ValueError:
+                length = 0
+            value = self.rfile.read(length).decode("utf-8").strip() if length > 0 else ""
+            ok = set_active_version(value)
+            self.send_response(200 if ok else 400)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.end_headers()
+            self.wfile.write((active_version() if ok else "invalid").encode())
+            return
+
         self.send_response(404)
         self.end_headers()
 
     def do_GET(self):
         u = urlparse(self.path)
-        if u.path in ("/edit", "/edit/"):
-            payload = EDIT_PAGE.encode("utf-8")
+        if u.path in ("/edit", "/edit/", "/control", "/control/"):
+            payload = CONTROL_PAGE.encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+            return
+
+        if u.path == "/version":
+            payload = active_version().encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
             self.send_header("Content-Length", str(len(payload)))
             self.end_headers()
             self.wfile.write(payload)
