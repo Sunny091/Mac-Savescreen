@@ -1,4 +1,4 @@
-import { ATLAS_SIZE, conditions, drawVolume, volumeRenderer } from "./flameVolume.js";
+import { ATLAS_SIZE, conditions, drawVolume, loopConditions, volumeRenderer } from "./flameVolume.js";
 
 // Positions are wick coordinates in the original, uncropped paintings.
 // Each row is [x, baseY, height, kind, optional half-width]. Separate tongues
@@ -98,8 +98,8 @@ function flame(layer, image, [x, y, height, kind, radius = Math.ceil(height * .4
 
   return {
     tile,
-    render(gpu, seconds) {
-      const motion = conditions(seconds, seed, rough);
+    render(gpu, seconds, period) {
+      const motion = period ? loopConditions(seconds, seed, rough, period) : conditions(seconds, seed, rough);
       const intensity = motion.heat * (.65 + .35 * rough) - .55 * motion.z;
       const size = 1 + .11 * motion.z + .035 * intensity;
       halo.style.transform = `translate(${motion.x * 10}%, ${(1 - motion.height) * 10}%) scale(${size})`;
@@ -160,18 +160,24 @@ export function firelight(host, image, file) {
   const observer = new ResizeObserver(resize);
   observer.observe(host);
   let lastFrame = -1;
-  function update(seconds) {
+  function update(seconds, period = 0) {
     const frame = Math.floor(seconds * 30);
-    if (reduced.matches || frame === lastFrame) return;
-    lastFrame = frame;
+    if (!period && (reduced.matches || frame === lastFrame)) return;
+    lastFrame = period ? -1 : frame;
     const gpu = volumeRenderer();
-    for (const light of lights) light.render(gpu, frame / 30);
+    if (period && !gpu) throw new Error("WebGL 2 is required for animated wallpaper export");
+    for (const light of lights) light.render(gpu, period ? seconds : frame / 30, period);
     if (gpu) {
       atlas.drawImage(gpu.renderer.domElement, 0, 0);
       for (const light of lights) light.composite(atlas.canvas);
     }
   }
   return {
+    loopFrame(seconds, period) {
+      layer.hidden = false;
+      layer.style.opacity = "1";
+      update(seconds, period);
+    },
     prime() {
       if (lastFrame < 0) update(Date.now() / 1000);
     },

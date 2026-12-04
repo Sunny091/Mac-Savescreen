@@ -185,6 +185,16 @@ window.prepare = (mode, message, desktop = false, still = false) => {
 // AppKit supplies one shared progress value, even when WebKit throttles a
 // recently hidden panel's requestAnimationFrame callbacks.
 window.renderTransition = draw;
+window.renderLockFrame = (seconds, period) => {
+  outsideFire.loopFrame(seconds, period);
+  const scroll = .5 - .5 * Math.cos(2 * Math.PI * seconds / period);
+  for (const text of document.querySelectorAll(".inscription p")) {
+    for (const animation of text.getAnimations()) {
+      animation.pause();
+      animation.currentTime = scroll * (animation.effect.getComputedTiming().duration - 1);
+    }
+  }
+};
 window.stopScene = () => {
   for (const mount of mounts) {
     const text = mount.querySelector("p");

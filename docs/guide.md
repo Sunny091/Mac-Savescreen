@@ -46,6 +46,22 @@ Keep the menu app running for animated room desktops. The effect follows the ass
 
 The macOS password prompt uses a still door image. To see moving flames while away, select WebViewScreenSaver, set macOS to require a password immediately after the saver starts, and use a Start Screen Saver hot corner. The fire stops when macOS displays its own password background.
 
+### Experimental movie export
+
+Run `bash macos/export-lock-videos.sh` on your Mac after `npm ci` and first launch. Connect the displays you want to export, including Sidecar. The script builds a temporary renderer and creates a new folder in `~/Movies/SaveScreen/`. You can pass a different output directory as the first argument.
+
+Each distinct resolution and display scale gets one silent, 16-second HEVC MOV at 30 fps. Identical monitors share a file. The renderer samples a repeating airflow path and omits the duplicate endpoint. It draws only the closed Dragon door, not your desktop. Export requires WebGL 2 and renders motion even when the live display uses Reduce Motion.
+
+**The message is part of the video.** Keep the files private and export again after editing the message. Export does not install a wallpaper provider, select a screensaver, or change the macOS password background. To inspect the files, open them in QuickTime Player and enable looping.
+
+To check a batch, substitute its folder in the last command:
+
+```sh
+out="$(mktemp -d)"
+swiftc -swift-version 6 -parse-as-library tests/LockMovieCheck.swift -o "$out/check"
+"$out/check" "$HOME/Movies/SaveScreen/YOUR-EXPORT-FOLDER"/*.mov
+```
+
 ## Door reveal
 
 Right-click SaveScreen and choose **Door Reveal**. This preference applies to Dragon previews and playback on all participating displays. It is independent of the lock background and transition timing.

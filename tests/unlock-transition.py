@@ -1,4 +1,5 @@
 """Run with python3 tests/unlock-transition.py (Playwright Chromium)."""
+from base64 import b64encode
 from pathlib import Path
 from subprocess import run
 from tempfile import TemporaryDirectory
@@ -13,6 +14,28 @@ rooms = [
     ("03-right-gallery.png", 2560, 1440),
     ("04-ipad-guestroom.png", 1194, 834),
 ]
+
+
+def check_loop(page):
+    page.evaluate("prepare('dragon', 'Welcome', false, true); renderLockFrame(0, 16)")
+    start = page.screenshot()
+    page.evaluate("renderLockFrame(4, 16)")
+    assert page.screenshot() != start, "Exported fire must move"
+    page.evaluate("renderLockFrame(16, 16)")
+    end = page.screenshot()
+    # Chromium can round a composited halo channel by one level after its
+    # first repaint. Compare decoded pixels, not compressed PNG bytes.
+    assert page.evaluate("""async frames => {
+        async function pixels(encoded) {
+            const bytes = Uint8Array.from(atob(encoded), c => c.charCodeAt(0));
+            const image = await createImageBitmap(new Blob([bytes], {type: 'image/png'}));
+            const ctx = new OffscreenCanvas(image.width, image.height).getContext('2d');
+            ctx.drawImage(image, 0, 0);
+            return ctx.getImageData(0, 0, image.width, image.height).data;
+        }
+        const [a, b] = await Promise.all(frames.map(pixels));
+        return a.length === b.length && a.every((value, i) => Math.abs(value - b[i]) <= 1);
+    }""", [b64encode(frame).decode("ascii") for frame in (start, end)]), "Loop endpoint changed"
 
 
 def check_fire(page, selector):
@@ -156,6 +179,7 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
         page.emulate_media(reduced_motion="no-preference")
         page.evaluate("prepare('dragon', 'Welcome', true); renderTransition(.22)")
         assert page.locator("#sconces .firelight").evaluate("el => +el.style.opacity === 1")
+        check_loop(page)
         page.goto((Path(folder) / "index.html").as_uri())
         page.evaluate("file => showWallpaper(file)", room)
         check_fire(page, "#room")

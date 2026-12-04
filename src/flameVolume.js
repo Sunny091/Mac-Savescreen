@@ -160,6 +160,25 @@ export function conditions(seconds, seed, rough) {
   return { x, z, heat, height, twist, t };
 }
 
+// Close the airflow path, not the rendered image: a video dissolve would
+// show two flame tips. The repeating density field rises by whole tiles.
+export function loopConditions(seconds, seed, rough, period) {
+  const t = seconds % period;
+  const motion = conditions(t, seed, rough);
+  const u = Math.max(0, 1 - (period - t) / 2);
+  if (u > 0) {
+    const next = conditions(t - period, seed, rough);
+    const blend = u * u * (3 - 2 * u);
+    for (const key of ["x", "z", "heat", "height", "twist"]) {
+      motion[key] += (next[key] - motion[key]) * blend;
+    }
+  }
+  const angle = 2 * Math.PI * t / period;
+  const rises = Math.max(1, Math.round(period * 2.35 * (1.05 + rough * .61) / 32));
+  motion.flow = [seed + Math.sin(angle), -32 * rises * t / period, seed + Math.cos(angle)];
+  return motion;
+}
+
 export function drawVolume(gpu, tile, motion) {
   const { renderer, scene, camera, uniforms } = gpu;
   const { x, z, heat, height, twist, t } = motion;
@@ -167,7 +186,8 @@ export function drawVolume(gpu, tile, motion) {
   uniforms.shape.value.set(aspect, rough, height, twist);
   uniforms.air.value.set(x, z, heat);
   // Wrap only integral periods of the texture before converting to GPU floats.
-  uniforms.drift.value.set((seed + .23 * t) % 32, (-2.35 * t) % 32, (seed - .32 * t) % 32);
+  if (motion.flow) uniforms.drift.value.fromArray(motion.flow);
+  else uniforms.drift.value.set((seed + .23 * t) % 32, (-2.35 * t) % 32, (seed - .32 * t) % 32);
   renderer.setViewport(left, ATLAS_SIZE - top - rows, width, rows);
   renderer.render(scene, camera);
 }

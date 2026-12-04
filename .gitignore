@@ -20,5 +20,7 @@ __pycache__/
 
 # Local state and historical builds
 public/message.txt
+Lock-*/Tavern-*x*-*x.mov
+Lock-*/.*.mov
 versions/dist-*/
 versions/active
