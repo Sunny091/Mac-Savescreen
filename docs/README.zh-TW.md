@@ -11,7 +11,7 @@
 
 <p align="center"><sub>旅人酒館 &nbsp; / &nbsp; CINEMATIC FADE &nbsp; / &nbsp; 大廳</sub></p>
 
-SaveScreen 是一套 macOS 留言螢幕保護程式。從選單列寫一句話，所有螢幕都會更新。你可以在酒館木牌和極簡終端機之間切換。加裝選單列程式後，解鎖時每個螢幕還能通往不同房間。
+SaveScreen 是一套 macOS 留言螢幕保護程式。從選單列寫一句話，所有螢幕都會更新。你可以在酒館木牌和極簡終端機之間切換。加裝選單列程式後，解鎖時可以直接推門回到工作視窗，也可以先走進不同的酒館房間。
 
 ## 一則留言，兩種畫面
 
@@ -74,11 +74,12 @@ bash macos/install-menu.sh
 
 1. 在「系統設定」為各螢幕指定[酒館桌布](../wallpapers/travelers-inn/)中的原始檔案。請保留檔名與位置。
 2. 點一下選單列的 SaveScreen，選擇 **Dragon**，開啟 **Unlock**，調整秒數（1 至 3 秒），按播放鍵預覽。
-3. 右鍵點選圖示，開啟 **Tavern Lock Background**，再選 **Lock Transition → Cinematic Fade**，即可使用上方示範的效果。若以 Sidecar 延伸到 iPad，也可以開啟 **iPad Guest Room**。
+3. 右鍵點選圖示，在 **Door Reveal** 選擇 **Live Desktop**（支援時預設開啟），每扇門就會直接露出該螢幕上的視窗。要重現上方示範，請改選 **Tavern Interior**，並將 **Lock Transition** 設為 **Cinematic Fade**。
+4. 想讓鎖定畫面顯示酒館大門，請開啟 **Tavern Lock Background**。若以 Sidecar 延伸到 iPad，也可以開啟 **iPad Guest Room**。
 
 安裝程式只會讓選單列程式在登入時啟動。請保留專案位置，並另外維持 Python 伺服器執行。
 
-> **鎖定時會顯示什麼？** 身分驗證仍由 macOS 負責。Dragon 模式可以把大門設為系統桌布，在桌面圖示下方顯示室內。開門時先看到房間插畫，接著才回到原本的視窗，不會錄製桌面。留言可能出現在鎖定畫面，也會留在本機桌布快取，請勿填寫敏感資訊。
+> **鎖定時會顯示什麼？** 身分驗證仍由 macOS 負責。Dragon 模式可以把大門設為系統桌布，在桌面圖示下方顯示室內。Live Desktop 利用透明視窗呈現解鎖當下的桌面，不會擷取或儲存鎖定前的畫面。留言可能出現在鎖定畫面，也會留在本機桌布快取，請勿填寫敏感資訊。
 
 ## 常見問題
 

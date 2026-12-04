@@ -38,6 +38,15 @@ When any desktop has a recognized room filename, only matching displays particip
 
 In Dragon mode, **Tavern Lock Background** sets a rendered door as the system wallpaper. A window underneath Finder icons shows the room while you work. Switching to Terminal restores the room wallpaper. This feature does not replace the sign-in screen or guarantee which background macOS shows at startup.
 
+## Door reveal
+
+Right-click SaveScreen and choose **Door Reveal**. This preference applies to Dragon previews and playback on all participating displays. It is independent of the lock background and transition timing.
+
+- **Live Desktop** (default where available) keeps the doors opaque while closed. As they open, transparent areas expose the windows underneath at their actual size. Nothing captures or restores the pre-lock window arrangement. If a window changes while locked, you see its current state.
+- **Tavern Interior** reveals the room painting first and fades to the desktop at the end.
+
+Transparent pages rely on WebKit's non-public macOS `drawsBackground` setting. If the setter is unavailable, the menu disables Live Desktop and uses the room. After a macOS update, use Preview to check the result. Select Tavern Interior if the opening appears solid white.
+
 ## Troubleshooting
 
 | Symptom | What to check |
@@ -89,4 +98,13 @@ For just the local HTTP tests, use `python3 -m unittest discover -s tests` (stan
 swiftc -swift-version 6 -parse-as-library -typecheck macos/*.swift
 ```
 
-The [native checks](../tests/) require a graphical Mac session. Run them deliberately: `UnlockTransitionSmoke.swift` displays overlays, `LockFrameCheck.swift` compares lock artwork, and `TavernWallpaperSmoke.swift` temporarily changes wallpapers. Browser tests cannot verify the timing of a real macOS unlock.
+To check the native doorway alpha on a Mac with transparent WebKit support, run the following in a graphical session. It renders only SaveScreen's own content offscreen.
+
+```sh
+out="$(mktemp -d)"
+bash macos/build-transition.sh "$out"
+swiftc -swift-version 6 -parse-as-library macos/UnlockTransition.swift tests/DoorRevealCheck.swift -o "$out/check"
+"$out/check" "$out"
+```
+
+The other [native checks](../tests/) require a graphical Mac session. Run them deliberately: `UnlockTransitionSmoke.swift` displays overlays, `LockFrameCheck.swift` compares lock artwork, and `TavernWallpaperSmoke.swift` temporarily changes wallpapers. Browser tests cannot verify the timing of a real macOS unlock.

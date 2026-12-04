@@ -29,7 +29,7 @@ const doors = {
     path: "M.192 .724V.437 C.192 .367 .32 .309 .473 .302 L.5 .319 .527 .302 C.68 .309 .808 .367 .808 .437 V.724Z",
   },
 };
-let geometry, terminal = false, fadeInFromDoor = false;
+let geometry, terminal = false, liveDesktop = false, fadeInFromDoor = false;
 const artwork = new Map();
 function preload(file) {
   if (!artwork.has(file)) {
@@ -119,6 +119,12 @@ function draw(t) {
   const scale = zoom ** advance;
   facade.style.transform = advance ? "translateY(" + (-gap * advance) + "px) scale(" + scale + ")" : "none";
   facade.style.opacity = 1 - ease(t, .76, .86);
+  if (liveDesktop) {
+    // Only the painted doorway moves. Dim bright windows as the crack opens,
+    // then leave the underlying desktop at its native position and brightness.
+    tavern.style.setProperty("--veil", .32 * (1 - ease(motion, .18, .68)));
+    return;
+  }
   // The room moves more slowly than the doorway. Its final pixels align
   // with the desktop wallpaper, including when the display is vertical.
   const inside = Math.min(1, Math.max(spanX, spanY) * scale + .015);
@@ -132,9 +138,11 @@ window.warm = async file => {
   await Promise.all([room.decode(), preload(layout()), preload("bolted-oak.png")]);
   return true;
 };
-window.prepare = (mode, message) => {
+window.prepare = (mode, message, desktop = false) => {
   cinema.hidden = true;
   terminal = mode === "terminal";
+  liveDesktop = !terminal && desktop;
+  document.body.classList.toggle("live-desktop", liveDesktop);
   tavern.hidden = terminal;
   $("#terminal").hidden = !terminal;
   const text = message.replace(/\r\n?/g, "\n").trimEnd();

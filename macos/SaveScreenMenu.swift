@@ -139,6 +139,16 @@ final class MenuController: NSObject, NSApplicationDelegate, NSPopoverDelegate, 
             if let error = wallpaper.lastError {
                 menu.addItem(withTitle: error, action: nil, keyEquivalent: "")
             }
+            let reveals = NSMenu()
+            reveals.autoenablesItems = false
+            for reveal in DoorReveal.allCases {
+                let choice = reveals.addItem(withTitle: reveal.rawValue, action: #selector(selectReveal(_:)), keyEquivalent: "")
+                choice.target = self
+                choice.state = transition.doorReveal == reveal ? .on : .off
+                choice.isEnabled = reveal != .desktop || TransitionPanel.supportsDesktop
+                choice.toolTip = choice.isEnabled ? nil : "Transparent pages are unavailable in this version of WebKit."
+            }
+            menu.addItem(withTitle: "Door Reveal", action: nil, keyEquivalent: "").submenu = reveals
             let styles = NSMenu()
             for style in LockTransitionStyle.allCases {
                 let choice = styles.addItem(withTitle: style.rawValue, action: #selector(selectStyle(_:)), keyEquivalent: "")
@@ -202,6 +212,9 @@ final class MenuController: NSObject, NSApplicationDelegate, NSPopoverDelegate, 
         return menu
     }
 
+    @objc private func selectReveal(_ sender: NSMenuItem) {
+        if let reveal = DoorReveal(rawValue: sender.title) { transition.doorReveal = reveal }
+    }
     @objc private func selectStyle(_ sender: NSMenuItem) {
         if let style = LockTransitionStyle(rawValue: sender.title) { transition.style = style }
     }

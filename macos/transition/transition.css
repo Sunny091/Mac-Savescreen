@@ -1,5 +1,8 @@
 * { box-sizing: border-box; }
 body { margin: 0; overflow: hidden; background: #130e0b; }
+body.live-desktop { background: transparent; }
+.live-desktop #room { display: none; }
+.live-desktop .tavern { background: rgb(16 7 4 / var(--veil, 0)); }
 main, #room, #opening, .leaf, .slab, .wood, .wall, #light { position: absolute; inset: 0; }
 #room { width: 100%; height: 100%; object-fit: cover; }
 #facade { position: absolute; inset: 0; }

@@ -14,6 +14,30 @@ rooms = [
     ("04-ipad-guestroom.png", 1194, 834),
 ]
 
+
+def check_desktop(page, message, closed, width, height):
+    # Change the surface behind the door while the two leaves are stationary.
+    # This must affect the opening but not the wall, on every aspect ratio.
+    page.evaluate("text => prepare('dragon', text, true)", message)
+    assert page.screenshot() == closed
+    center = dict(x=width // 2, y=height // 2, width=16, height=16)
+    wall = dict(x=0, y=height // 2, width=16, height=16)
+    for cinema in (False, True):
+        page.evaluate("beginCinema(true); renderTransition(.52)" if cinema else "renderTransition(.38)")
+        samples = []
+        for color in ("#126ba4", "#ed715c"):
+            page.evaluate("color => document.documentElement.style.background = color", color)
+            samples.append((page.screenshot(clip=center), page.screenshot(clip=wall)))
+        assert samples[0][0] != samples[1][0], "Opening did not reveal the live background"
+        assert samples[0][1] == samples[1][1], "Wall became transparent too early"
+        page.evaluate("renderTransition(.98)")
+        final = page.screenshot()
+        page.evaluate("document.querySelector('.tavern').style.visibility = 'hidden'")
+        assert page.screenshot() == final, "Door overlay still affects desktop pixels"
+        page.evaluate("document.querySelector('.tavern').style.visibility = ''")
+    page.evaluate("document.documentElement.style.background = ''")
+
+
 with TemporaryDirectory() as folder, sync_playwright() as pw:
     run(["bash", "macos/build-transition.sh", folder], cwd=root, check=True)
     web = Path(folder) / "web"
@@ -53,6 +77,7 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
         closed = page.screenshot()
         page.goto((Path(folder) / "index.html").as_uri())
         page.evaluate("file => warm(file)", room)
+        check_desktop(page, message, closed, width, height)
         for mode in ["dragon", "terminal"]:
             page.evaluate("args => prepare(...args)", [mode, message])
             label = page.locator(".left .inscription p" if mode == "dragon" else "#output")
