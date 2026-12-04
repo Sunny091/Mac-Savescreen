@@ -44,6 +44,8 @@ struct FirelightCheck {
         try await Task.sleep(for: .milliseconds(250))
         let bounds = try await page.evaluateJavaScript("""
             (() => {
+              // Measure the actual volume, not just the changing halo.
+              document.querySelectorAll('.firelight > div').forEach(el => el.style.visibility = 'hidden');
               const r = Array.from(document.querySelectorAll('.firelight canvas'))
                 .map(c => c.getBoundingClientRect())
                 .find(b => b.width && b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight);

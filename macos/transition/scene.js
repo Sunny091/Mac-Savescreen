@@ -159,7 +159,7 @@ window.warm = async file => {
   insideFire = firelight(room, roomImage, file);
   return true;
 };
-window.prepare = (mode, message, desktop = false) => {
+window.prepare = (mode, message, desktop = false, still = false) => {
   cinema.hidden = true;
   terminal = mode === "terminal";
   liveDesktop = !terminal && desktop;
@@ -171,6 +171,9 @@ window.prepare = (mode, message, desktop = false) => {
     $("#output").textContent = text || "Awaiting message...";
   } else {
     layout();
+    // Compile and draw offscreen before the first moving frame. The lock
+    // wallpaper renderer only needs a still and never allocates a GPU scene.
+    if (!still) outsideFire?.prime();
     for (const mount of mounts) {
       mount.querySelector("p").textContent = text;
       fitSign(mount);

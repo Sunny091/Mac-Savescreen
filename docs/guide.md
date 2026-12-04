@@ -40,7 +40,7 @@ In Dragon mode, **Tavern Lock Background** sets a rendered door as the system wa
 
 ## Firelight
 
-The [shared renderer](../src/firelight.js) anchors the flames in the source painting's pixel coordinates. It separates bright pixels from darker scenery, bends the light above each wick and varies the surrounding glow. The browser, transition and desktop use the same cover crop. If you replace the art, update those anchors too.
+The [shared renderer](../src/firelight.js) anchors the flames in the source painting's pixel coordinates. A [Three.js volume shader](../src/flameVolume.js) samples the rising gas from front to back. Candles have a narrow hot shell, while lanterns and logs have overlapping tongues. Only the small flame patches are rendered in 3D. Without WebGL 2, the original painted flames remain visible with moving light. The browser, transition and desktop use the same cover crop. If you replace the art, update the anchors too.
 
 Keep the menu app running for animated room desktops. The effect follows the assigned room files even with **Tavern Lock Background** off or Terminal selected. The downloaded PNG files stay unchanged. Reduce Motion pauses the fire independently of **Play with Reduce Motion**, which controls unlock playback.
 

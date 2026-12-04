@@ -1,3 +1,5 @@
+import { ATLAS_SIZE, conditions, drawVolume, volumeRenderer } from "./flameVolume.js";
+
 // Positions are wick coordinates in the original, uncropped paintings.
 // Each row is [x, baseY, height, kind, optional half-width]. Separate tongues
 // above a log share the same draught but rise at different rates.
@@ -48,39 +50,24 @@ function element(parent, tag, style) {
   return node;
 }
 
-function surface(width, height) {
+// Remove the painted hot core, keeping the existing bounce light, wick and
+// fixtures. File-backed WebKit canvases can composite but cannot read pixels.
+function backdrop(image, x, y, w, h, floor) {
   const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  return canvas.getContext("2d");
-}
-
-// Split a small patch into fixed scenery and emitted light. For each channel
-// min(pixel, floor) + max(pixel - floor, 0) reconstructs the painting. Only
-// the second term moves, so dark brick joints and ironwork don't bend. Canvas
-// blending works for bundled file: images without reading back their pixels.
-function splitLight(image, x, y, w, h, floor) {
-  const base = surface(w, h);
-  base.drawImage(image, -x, -y);
-  base.globalCompositeOperation = "darken";
-  base.fillStyle = floor;
-  base.fillRect(0, 0, w, h);
-
-  const pad = Math.ceil(h * .38);
-  const fire = surface(w + 2 * pad, h + 2 * pad);
-  fire.drawImage(image, pad - x, pad - y);
-  fire.fillStyle = floor;
-  fire.globalCompositeOperation = "lighten";
-  fire.fillRect(0, 0, fire.canvas.width, fire.canvas.height);
-  fire.globalCompositeOperation = "difference";
-  fire.fillRect(0, 0, fire.canvas.width, fire.canvas.height);
-  return { base: base.canvas, fire: fire.canvas, pad };
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(image, -x, -y);
+  ctx.globalCompositeOperation = "darken";
+  ctx.fillStyle = floor;
+  ctx.fillRect(0, 0, w, h);
+  return canvas;
 }
 
 function flame(layer, image, [x, y, height, kind, radius = Math.ceil(height * .44)]) {
   const wood = kind === "log" || kind === "hearth";
-  const phase = x * .381 + y * .729;
-  const speed = (wood ? 1.45 : kind === "lamp" ? 1.14 : 1) * (1 + .14 * Math.sin(phase));
+  const rough = wood ? 1 : kind === "lamp" ? .60 : 0;
+  const seed = x * .381 + y * .729;
   const reach = height * (kind === "lamp" ? 3.7 : kind === "hearth" ? 3.9 : 2.5);
   const position = (left, top, w, h) => ({
     left: left / image.naturalWidth * 100 + "%", top: top / image.naturalHeight * 100 + "%",
@@ -94,45 +81,63 @@ function flame(layer, image, [x, y, height, kind, radius = Math.ceil(height * .4
     inset: "0", background: "radial-gradient(circle, #451600, #260d00aa 34%, transparent 71%)",
   });
 
-  // Sample only the small painted tongue. Feather the edges into the original
-  // so the wick, lantern bars, stonework and grate stay in their original places.
   const h = Math.ceil(height * 1.28), w = radius * 2;
   const canvas = element(layer, "canvas", {
     ...position(x - radius, y - h, w, h),
-    maskImage: "radial-gradient(ellipse 50% 68% at 50% 56%, black 55%, transparent 99%)",
+    maskImage: "radial-gradient(ellipse 50% 70% at 50% 56%, black 57%, transparent 99%), " +
+      `linear-gradient(to top, transparent, black ${wood ? 22 : 10}%)`,
+    maskComposite: "intersect",
   });
-  canvas.width = w;
-  canvas.height = h;
+  const scale = Math.min(2, 160 / h);
+  canvas.width = Math.round(w * scale);
+  canvas.height = Math.round(h * scale);
   const ctx = canvas.getContext("2d");
-  const floor = wood ? "#b35418" : kind === "lamp" ? "#eb9c19" : "#d76410";
-  const { base, fire, pad } = splitLight(image, x - radius, y - h, w, h, floor);
-  const sway = kind === "glass" ? .16 : wood ? .43 : .40;
+  const base = backdrop(image, x - radius, y - h, w, h,
+    wood ? "#be5917" : kind === "lamp" ? "#ffac20" : "#eb7c15");
+  const tile = { width: canvas.width, height: canvas.height, aspect: w / height, rough, seed };
 
-  return (seconds, wind) => {
-    const t = seconds * speed, p = phase;
-    const lean = .45 * wind + .40 * Math.sin(4.1*t+p) + .22 * Math.sin(8.7*t-p);
-    const pulse = .46 * Math.sin(5.3*t+p) + .29 * Math.sin(10.7*t-p)
-      + .15 * Math.sin(17*t+2*p) + .10 * Math.sin(26.3*t+p);
-    const strength = pulse - .24 * Math.abs(lean);
-    const lift = (wood ? .17 : .105) * strength;
-    const dx = radius * sway * lean;
-    halo.style.transform = `translate(${dx * 150 / reach}%, ${-lift * height * 60 / reach}%)`;
-    warm.style.opacity = String(.035 + .23 * Math.max(0, strength));
-    shadow.style.opacity = String(.025 + .29 * Math.max(0, -strength));
-
-    // Inverse warp: displacement grows above the fuel. A travelling wave
-    // reaches the tip later than the base, bending the silhouette as it rises.
-    ctx.globalCompositeOperation = "source-over";
-    ctx.drawImage(base, 0, 0);
-    ctx.globalCompositeOperation = "lighter";
-    for (let row = 0; row < h; row++) {
-      const u = (h - row) / height;
-      const bend = u * (dx + radius * sway * .47 * Math.sin(11*t - 5*u + p));
-      const rise = u * (1 + lift + .024 * Math.sin(14*t - 4*u - p));
-      const pinch = radius * u * .12 * Math.sin(13*t - 6*u + p);
-      ctx.drawImage(fire, pad - bend - pinch, pad + h - height * rise, w + 2*pinch, 1, 0, row, w, 1);
-    }
+  return {
+    tile,
+    render(gpu, seconds) {
+      const motion = conditions(seconds, seed, rough);
+      const intensity = motion.heat * (.65 + .35 * rough) - .55 * motion.z;
+      const size = 1 + .11 * motion.z + .035 * intensity;
+      halo.style.transform = `translate(${motion.x * 10}%, ${(1 - motion.height) * 10}%) scale(${size})`;
+      warm.style.opacity = String(.025 + .17 * Math.max(0, intensity));
+      shadow.style.opacity = String(.02 + .20 * Math.max(0, -intensity));
+      canvas.hidden = !gpu;
+      if (gpu) drawVolume(gpu, tile, motion);
+    },
+    composite(atlas) {
+      const { left, top, width, height } = tile;
+      ctx.globalCompositeOperation = "source-over";
+      ctx.drawImage(base, 0, 0, width, height);
+      ctx.globalCompositeOperation = "lighter";
+      ctx.drawImage(atlas, left, top, width, height, 0, 0, width, height);
+    },
   };
+}
+
+// Pack the small patches in rows so all flames share one WebGL context
+// and a single transfer to the 2D compositor per frame.
+function pack(lights) {
+  let left = 0, top = 0, rowHeight = 0, width = 0;
+  const tiles = lights.map(light => light.tile).sort((a, b) => b.height - a.height);
+  for (const tile of tiles) {
+    if (left + tile.width > ATLAS_SIZE) {
+      top += rowHeight;
+      left = rowHeight = 0;
+    }
+    Object.assign(tile, { left, top });
+    left += tile.width;
+    width = Math.max(width, left);
+    rowHeight = Math.max(rowHeight, tile.height);
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = top + rowHeight;
+  if (canvas.height > ATLAS_SIZE) throw new Error("Firelight patches exceed the render atlas");
+  return canvas.getContext("2d");
 }
 
 // The same crop is used by CSS background-size:cover, object-fit:cover and
@@ -142,6 +147,7 @@ export function firelight(host, image, file) {
   layer.className = "firelight";
   layer.hidden = true;
   const lights = (sources[file] || []).map(source => flame(layer, image, source));
+  const atlas = pack(lights);
   function resize() {
     const w = host.clientWidth, h = host.clientHeight;
     const scale = Math.max(w / image.naturalWidth, h / image.naturalHeight);
@@ -153,16 +159,27 @@ export function firelight(host, image, file) {
   resize();
   const observer = new ResizeObserver(resize);
   observer.observe(host);
-  let last = -Infinity;
+  let lastFrame = -1;
+  function update(seconds) {
+    const frame = Math.floor(seconds * 30);
+    if (reduced.matches || frame === lastFrame) return;
+    lastFrame = frame;
+    const gpu = volumeRenderer();
+    for (const light of lights) light.render(gpu, frame / 30);
+    if (gpu) {
+      atlas.drawImage(gpu.renderer.domElement, 0, 0);
+      for (const light of lights) light.composite(atlas.canvas);
+    }
+  }
   return {
+    prime() {
+      if (lastFrame < 0) update(Date.now() / 1000);
+    },
     paint(seconds, amount = 1) {
       const opacity = reduced.matches ? 0 : clamp(amount);
       if (layer.hidden !== !opacity) layer.hidden = !opacity;
       if (layer.style.opacity !== String(opacity)) layer.style.opacity = String(opacity);
-      if (!opacity || Math.abs(seconds - last) < 1/31) return;
-      last = seconds;
-      const wind = .68 * Math.sin(seconds * 1.59) + .32 * Math.sin(seconds * 3.71);
-      for (const draw of lights) draw(seconds, wind);
+      if (opacity) update(seconds);
     },
     destroy() {
       observer.disconnect();

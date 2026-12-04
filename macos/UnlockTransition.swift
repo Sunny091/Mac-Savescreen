@@ -102,12 +102,13 @@ final class TransitionPanel: NSPanel, WKNavigationDelegate {
         loadScene()
     }
 
-    private func setScene(mode: String, message: String, reveal: DoorReveal = .room) async throws {
+    private func setScene(mode: String, message: String, reveal: DoorReveal = .room, still: Bool = false) async throws {
         let desktop = mode == "dragon" && reveal == .desktop && Self.supportsDesktop
         isOpaque = !desktop
         backgroundColor = desktop ? .clear : .black
-        _ = try await page.callAsyncJavaScript("return prepare(mode, message, desktop)",
-            arguments: ["mode": mode, "message": message, "desktop": desktop], in: nil, contentWorld: .page)
+        _ = try await page.callAsyncJavaScript("return prepare(mode, message, desktop, still)",
+            arguments: ["mode": mode, "message": message, "desktop": desktop, "still": still],
+            in: nil, contentWorld: .page)
     }
 
     private func firstFrame() async throws -> NSImage {
@@ -126,7 +127,7 @@ final class TransitionPanel: NSPanel, WKNavigationDelegate {
             guard ContinuousClock.now < deadline else { throw URLError(.timedOut) }
             try await Task.sleep(for: .milliseconds(30))
         }
-        try await renderer.setScene(mode: "dragon", message: message)
+        try await renderer.setScene(mode: "dragon", message: message, still: true)
         let frame = try await renderer.firstFrame()
         guard let bitmap = frame.cgImage(forProposedRect: nil, context: nil, hints: nil),
               let png = NSBitmapImageRep(cgImage: bitmap).representation(using: .png, properties: [:])
