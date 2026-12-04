@@ -16,7 +16,6 @@ case "$version" in
     printf '%s' "$version" > "$ACTIVE_FILE"
     printf 'Switched screensaver to %s.\n' "$version"
     printf 'Active file: %s\n' "$ACTIVE_FILE"
-    printf 'Reload the screensaver window if it is already open.\n'
     ;;
   status)
     if [[ -f "$ACTIVE_FILE" ]]; then

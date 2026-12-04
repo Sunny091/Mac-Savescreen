@@ -561,7 +561,8 @@ final class UnlockTransition: NSObject {
         guard !panels.isEmpty else { return }
         if waitForUnlock { phase = .preparing }
         let token = generation
-        let mode = previewMode ?? read("versions/active").trimmingCharacters(in: .whitespacesAndNewlines)
+        let selected = previewMode ?? read("versions/active").trimmingCharacters(in: .whitespacesAndNewlines)
+        let mode = selected == "terminal" ? "terminal" : "dragon"
         let message = previewMessage ?? read("public/message.txt")
         playback = Task { [weak self] in
             guard let self else { return }

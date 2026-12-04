@@ -1,5 +1,8 @@
-# Dependencies (restore with `npm install` from package-lock.json)
+# Local dependencies and generated output
 node_modules/
+dist/
+.archive/
+.venv/
 
 # Python cache
 __pycache__/
@@ -15,9 +18,7 @@ __pycache__/
 *.zip
 /dragon-flying-test/
 
-# The main build lives in dist/. Keep the standalone Terminal bundle so
-# switching modes works in a fresh clone, but not its local message copy.
+# Local state and historical builds
+public/message.txt
 versions/dist-*/
-!versions/dist-terminal/
-versions/dist-terminal/message.txt
 versions/active

@@ -1,0 +1,148 @@
+@layer components {
+  .terminal-screen {
+    font-family: "SFMono-Regular", "Cascadia Code", "Liberation Mono", Menlo, Consolas, monospace;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: geometricPrecision;
+    position: relative;
+    display: grid;
+    min-height: 100vh;
+    place-items: center;
+    overflow: hidden;
+    padding: clamp(2rem, 5vw, 7rem);
+    background:
+      radial-gradient(circle at 50% 48%, rgba(19, 92, 88, 0.18), transparent 38%),
+      radial-gradient(circle at 12% 12%, rgba(74, 255, 214, 0.08), transparent 32%),
+      linear-gradient(180deg, #061012 0%, #030708 56%, #020405 100%);
+  }
+
+  .terminal-screen::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      repeating-linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.025) 0,
+        rgba(255, 255, 255, 0.025) 1px,
+        transparent 1px,
+        transparent 6px
+      );
+    mix-blend-mode: screen;
+    opacity: 0.28;
+  }
+
+  .terminal-screen::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(circle at 50% 50%, transparent 0 44%, rgba(0, 0, 0, 0.34) 100%),
+      linear-gradient(90deg, rgba(0, 0, 0, 0.18), transparent 18%, transparent 82%, rgba(0, 0, 0, 0.18));
+    animation: terminal-flicker 8s ease-in-out infinite;
+  }
+
+  .terminal-window {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    width: min(84vw, 1680px);
+    max-height: min(72vh, 980px);
+    padding: clamp(1.35rem, 3vw, 4rem);
+    color: #9cffea;
+    text-shadow:
+      0 0 12px rgba(91, 255, 218, 0.42),
+      0 0 32px rgba(43, 205, 182, 0.2);
+    filter: drop-shadow(0 0 36px rgba(41, 255, 218, 0.1));
+    animation: terminal-idle 9s ease-in-out infinite;
+  }
+
+  .terminal-prompt {
+    padding-right: clamp(0.7rem, 1.3vw, 1.5rem);
+    color: #48ffd1;
+    font-size: clamp(1.9rem, 2.6vw, 4rem);
+    line-height: 1.45;
+    opacity: 0.92;
+  }
+
+  .terminal-output {
+    min-height: calc(var(--line-count) * 1.45em);
+    max-height: min(62vh, 820px);
+    margin: 0;
+    overflow: hidden;
+    color: #9cffea;
+    font-family: inherit;
+    font-size: clamp(1.85rem, 2.5vw, 4.6rem);
+    font-weight: 500;
+    letter-spacing: 0;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+
+  .terminal-cursor {
+    display: inline-block;
+    width: 0.62em;
+    height: 1.08em;
+    margin-left: 0.12em;
+    transform: translateY(0.16em);
+    background: #74ffdf;
+    box-shadow:
+      0 0 12px rgba(116, 255, 223, 0.9),
+      0 0 28px rgba(116, 255, 223, 0.42);
+    animation: terminal-cursor-blink 1.05s steps(2, start) infinite;
+  }
+}
+
+@keyframes terminal-cursor-blink {
+  0%,
+  44% {
+    opacity: 1;
+  }
+
+  45%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes terminal-idle {
+  0%,
+  100% {
+    opacity: 0.98;
+  }
+
+  50% {
+    opacity: 0.94;
+  }
+}
+
+@keyframes terminal-flicker {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.92;
+  }
+}
+
+@media (orientation: portrait) {
+  .terminal-window {
+    width: min(88vw, 1180px);
+    max-height: 64vh;
+  }
+
+  .terminal-output {
+    max-height: 58vh;
+    font-size: clamp(1.6rem, 4vw, 4rem);
+  }
+
+  .terminal-prompt {
+    font-size: clamp(1.6rem, 4vw, 4rem);
+  }
+}

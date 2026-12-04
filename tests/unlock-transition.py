@@ -19,11 +19,12 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
     web = Path(folder) / "web"
     run(["npm", "run", "build", "--", "--outDir", str(web)], cwd=root, check=True)
     message = "A quiet evening\n<Welcome> & good night"
+    active_mode = "dragon"
 
     def serve(route):
         path = urlparse(route.request.url).path.lstrip("/")
         if path in ("message.txt", "version"):
-            route.fulfill(body=message if path == "message.txt" else "dragon")
+            route.fulfill(body=message if path == "message.txt" else active_mode)
         else:
             route.fulfill(path=web / (path or "index.html"))
 
@@ -37,6 +38,17 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
         page.route("http://saver.test/**", serve)
         page.goto("http://saver.test/")
         page.wait_for_function("document.querySelector('.mount p')?.textContent.length > 0")
+        if room == rooms[0][0]:
+            page.evaluate("window.sameDocument = true")
+            active_mode = "terminal"
+            page.locator(".terminal-output span").first.wait_for()
+            page.wait_for_function("text => document.querySelector('.terminal-output span')?.textContent === text", arg=message)
+            original = message
+            message = "Back at sundown."
+            page.wait_for_function("text => document.querySelector('.terminal-output span')?.textContent === text", arg=message)
+            active_mode, message = "dragon", original
+            page.wait_for_function("text => document.querySelector('.mount p')?.textContent === text", arg=message)
+            assert page.evaluate("window.sameDocument")
         page.add_style_tag(content=".ember { display: none }")
         closed = page.screenshot()
         page.goto((Path(folder) / "index.html").as_uri())

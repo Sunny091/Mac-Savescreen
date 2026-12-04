@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import SignBoard from "./components/SignBoard.jsx";
+import TerminalScreensaver from "./components/TerminalScreensaver.jsx";
 
 export default function App() {
   const [message, setMessage] = useState("");
+  const [mode, setMode] = useState(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -14,13 +16,12 @@ export default function App() {
           fetch("/message.txt", options),
           fetch("/version", options),
         ]);
-        if (version.ok && (await version.text()).trim() === "terminal") {
-          window.location.reload();
-          return;
-        }
+        if (version.ok) setMode((await version.text()).trim());
+        else setMode(current => current ?? "dragon");
         if (text.ok) setMessage((await text.text()).replace(/\r\n?/g, "\n").trimEnd());
       } catch {
         // Keep the last inscription while the local server reconnects.
+        setMode(current => current ?? "dragon");
       }
       if (!controller.signal.aborted) timer = setTimeout(refresh, 2000);
     }
@@ -30,6 +31,9 @@ export default function App() {
       clearTimeout(timer);
     };
   }, []);
+
+  if (!mode) return null;
+  if (mode === "terminal") return <TerminalScreensaver message={message} />;
 
   return (
     <main className="tavern relative h-screen overflow-hidden">
