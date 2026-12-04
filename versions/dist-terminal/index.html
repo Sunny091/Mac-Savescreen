@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Terminal Screensaver</title>
+    <script type="module" crossorigin src="/assets/index-BvQx6-Mw.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-BLodIs6-.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  <script>
+(function(){var cur=null;setInterval(function(){
+  fetch('/version?_='+Date.now(),{cache:'no-store'}).then(function(r){return r.text();})
+  .then(function(v){v=v.trim();if(cur===null){cur=v;}else if(v!==cur){location.reload();}})
+  .catch(function(){});
+},2000);})();
+</script>
+</body>
+</html>

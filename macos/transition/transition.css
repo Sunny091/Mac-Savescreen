@@ -1,0 +1,77 @@
+* { box-sizing: border-box; }
+body { margin: 0; overflow: hidden; background: #130e0b; }
+main, #room, #opening, .leaf, .slab, .wood, .wall, #light { position: absolute; inset: 0; }
+#room { width: 100%; height: 100%; object-fit: cover; }
+#facade { position: absolute; inset: 0; }
+#facade.closed, .wood, .wall { background: var(--exterior) center / cover; }
+.wall { clip-path: url(#outside); }
+.wood, #facade:not(.closed) #opening { clip-path: url(#inside); }
+#facade:not(.closed) #opening { perspective: var(--depth); }
+.left .slab { clip-path: inset(0 50% 0 0); }
+.right .slab { clip-path: inset(0 0 0 50%); }
+#facade:not(.closed) .leaf { backface-visibility: hidden; }
+.slab::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  clip-path: url(#inside);
+  background: linear-gradient(90deg, #170b04 22%, transparent 49%, #ffbe69 50%, transparent 51%, #170b04 78%);
+  opacity: var(--shade, 0);
+}
+.leaf .mount { --board-light: calc(1 - var(--shade, 0) * .68); }
+
+/* Keep the hinge and sign coordinates fixed even on the still frame. */
+.closed .wall, .closed .slab { visibility: hidden; }
+#light {
+  background: radial-gradient(ellipse 35% 65% at 50% 56%, #ffcf82a6, #ff9a3529 46%, transparent 85%);
+  opacity: 0;
+}
+#cinema, .shade, .dusk { position: absolute; inset: 0; pointer-events: none; }
+/* The opaque color matches the native panel during the system crossfade. */
+.shade { background: #0c0705; }
+.dusk {
+  background: radial-gradient(ellipse var(--door-width) var(--door-height) at 50% 54%,
+    transparent 5%, #1007048c 42%, #090504f5 83%);
+}
+.leak, .threshold { position: absolute; left: 50%; translate: -50% 0; }
+.leak {
+  width: calc(var(--door-width) * .18);
+  background: linear-gradient(90deg, transparent, #ef6d1024 30%, #ff9d385c 46%,
+    #ffd870bc 49%, #fff4ba 49.7% 50.3%, #ffd870bc 51%, #ff9d385c 54%, #ef6d1024 70%, transparent);
+  mask-image: linear-gradient(transparent, black 19%, black 90%, transparent);
+}
+#facade:not(.closed) #opening::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 35%, #ffa737 48%, #fff2bb 50%, #ffa737 52%, transparent 65%);
+  opacity: var(--warmth, 0);
+}
+.upper { top: var(--crown); bottom: calc(100% - var(--sign-top)); }
+.lower { top: var(--sign-bottom); bottom: calc(100% - var(--sill)); }
+.threshold {
+  top: var(--sill);
+  width: calc(var(--door-width) * .55);
+  height: calc(var(--door-height) * .07);
+  translate: -50% -50%;
+  background: radial-gradient(ellipse, #ffe594d9, #ff9a345e 24%, transparent 70%);
+}
+#terminal { background: #030708; color: #9cffea; font-family: Menlo, monospace; }
+#terminal:not([hidden]) { display: grid; place-items: center; }
+.line {
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+  width: min(84%,1680px);
+  padding: clamp(22px,3vw,64px);
+  font-size: clamp(30px,2.5vw,74px);
+  line-height: 1.45;
+  text-shadow: 0 0 12px #5bffda6b, 0 0 32px #2bcdb633;
+}
+.line pre { margin: 0; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 62vh; overflow: hidden; }
+.line i, #trace { background: #74ffdf; box-shadow: 0 0 12px #74ffdfcc; }
+.line i { display: inline-block; width: .62em; height: 1.08em; margin-left: .12em; vertical-align: -.16em; }
+#trace { position: absolute; top: 50%; left: 8%; width: 84%; height: 2px; }
+@media (orientation: portrait) {
+  .line { width: min(88%,1180px); font-size: clamp(26px,4vw,64px); }
+}

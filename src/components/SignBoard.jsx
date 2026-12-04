@@ -1,124 +1,29 @@
-import { useEffect, useMemo, useState } from "react";
+import { useLayoutEffect, useRef } from "react";
+import { fitSign } from "./fitSign.js";
 
-const FALLBACK_MESSAGE = "Signal acquired";
-const REFRESH_MS = 2500;
-const DRIPS = Array.from({ length: 22 }, (_, i) => i);
+export default function SignBoard({ message }) {
+  const board = useRef(null);
 
-function getTextMetrics(message) {
-  const lines = message.split(/\r?\n/);
-  const longestLine = lines.reduce((max, line) => Math.max(max, line.length), 0);
-  const length = message.length;
-
-  if (length > 260 || longestLine > 48 || lines.length > 7) {
-    return {
-      fontSize: "clamp(1.35rem, 2.5vw, 3.1rem)",
-      lineHeight: 1.4,
-      maxWidth: "97%",
+  useLayoutEffect(() => {
+    const fit = () => {
+      board.current?.querySelectorAll(".mount").forEach(fitSign);
     };
-  }
-
-  if (length > 150 || longestLine > 34 || lines.length > 4) {
-    return {
-      fontSize: "clamp(1.75rem, 3.4vw, 4.3rem)",
-      lineHeight: 1.34,
-      maxWidth: "96%",
-    };
-  }
-
-  return {
-    fontSize: "clamp(2.2rem, 4.8vw, 6rem)",
-    lineHeight: 1.24,
-    maxWidth: "94%",
-  };
-}
-
-export default function SignBoard({ messageUrl = "/message.txt", swingRef }) {
-  const [message, setMessage] = useState(FALLBACK_MESSAGE);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    async function loadMessage() {
-      try {
-        const response = await fetch(`${messageUrl}?v=${Date.now()}`, {
-          cache: "no-store",
-        });
-
-        if (!response.ok) {
-          throw new Error(`Unable to load ${messageUrl}`);
-        }
-
-        const text = (await response.text()).trim();
-        if (!cancelled) {
-          setMessage(text || FALLBACK_MESSAGE);
-        }
-      } catch {
-        if (!cancelled) {
-          setMessage(FALLBACK_MESSAGE);
-        }
-      }
-    }
-
-    loadMessage();
-    const timer = window.setInterval(loadMessage, REFRESH_MS);
-
-    return () => {
-      cancelled = true;
-      window.clearInterval(timer);
-    };
-  }, [messageUrl]);
-
-  const textStyle = useMemo(() => getTextMetrics(message), [message]);
+    fit();
+    document.fonts.ready.then(fit);
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [message]);
 
   return (
-    <div className="plaque-stage group">
-      <div className="plaque-shadow animate-shadowBreath" aria-hidden="true" />
-      <article className="plaque-shell animate-boardFloat" aria-label="Cast-iron message plaque">
-        <div className="anchor anchor-left" aria-hidden="true" />
-        <div className="anchor anchor-right" aria-hidden="true" />
-
-        {/* everything below the eye-bolts swings as a pendulum */}
-        <div className="swing" ref={swingRef}>
-          <div className="chain chain-left" aria-hidden="true" />
-          <div className="chain chain-right" aria-hidden="true" />
-          <div className="heat-glow" aria-hidden="true" />
-
-          <div className="plaque-face">
-            <div className="plaque-bevel" aria-hidden="true" />
-            <div className="weathering" aria-hidden="true" />
-            <div className="heat" aria-hidden="true" />
-
-            <span className="nick nick-top" aria-hidden="true" />
-            <span className="nick nick-right" aria-hidden="true" />
-            <span className="nick nick-bottom" aria-hidden="true" />
-            <span className="gouge" aria-hidden="true" />
-
-            <div className="rivet rivet-tl" aria-hidden="true" />
-            <div className="rivet rivet-tr" aria-hidden="true" />
-            <div className="rivet rivet-bl" aria-hidden="true" />
-            <div className="rivet rivet-br" aria-hidden="true" />
-
-            <div className="message-panel">
-              <p className="message-text" style={textStyle}>
-                {message}
-              </p>
-            </div>
-          </div>
-
-          {/* molten iron: a glowing pool + drips (outside the face so they
-              aren't clipped by it) */}
-          <div className="molten-pool" aria-hidden="true" />
-          <div className="drips" aria-hidden="true">
-            {DRIPS.map((i) => (
-              <span
-                key={i}
-                className="drip"
-                style={{ left: `${i * 4.6}%`, "--w": 0.7 + ((i * 7) % 9) / 9 }}
-              />
-            ))}
+    <article ref={board} aria-label="Tavern sign">
+      {["first", "second"].map(side => (
+        <div key={side} className={`mount ${side}`} aria-hidden={side === "second"}>
+          <div className="sign">
+            <div className="timber" />
+            <div className="inscription"><p>{message}</p></div>
           </div>
         </div>
-      </article>
-    </div>
+      ))}
+    </article>
   );
 }

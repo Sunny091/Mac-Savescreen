@@ -15,6 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PUBLIC_MESSAGE = os.path.join(HERE, "public", "message.txt")
 LEGACY_MESSAGE = os.path.join(HERE, "message.txt")
 DIST = os.path.join(HERE, "dist")
+CONTROL_FILE = os.path.join(HERE, "control.html")
 
 # Version switching: the active version is just a pointer file; the server
 # serves versions/dist-<version>/. No git checkout at runtime (robust).
@@ -45,10 +46,8 @@ def set_active_version(value: str) -> bool:
     except OSError:
         return False
 
-# All-in-one control panel. Open http://127.0.0.1:8765/edit as a small app
-# window: a version toggle (dragon / terminal) and the screensaver message.
-# Switching the version makes the open screensaver auto-reload; typing
-# auto-saves the message. Localhost-only, no permissions needed.
+# Fallback control panel. The designed version lives in ./control.html so it
+# can be edited without digging through Python string escaping.
 CONTROL_PAGE = """<!doctype html>
 <html lang="en">
 <head>
@@ -126,6 +125,19 @@ CONTROL_PAGE = """<!doctype html>
 </body>
 </html>
 """
+
+
+def control_page() -> bytes:
+    try:
+        with open(CONTROL_FILE, "rb") as handle:
+            page = handle.read().decode("utf-8")
+    except OSError:
+        page = CONTROL_PAGE
+    version = active_version()
+    mode = "Calm terminal mode" if version == "terminal" else "Dragon cinematic mode"
+    page = page.replace("__ACTIVE_VERSION__", version)
+    page = page.replace("__ACTIVE_MODE__", mode)
+    return page.encode("utf-8")
 
 
 def static_root() -> str:
@@ -246,7 +258,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         u = urlparse(self.path)
         if u.path in ("/edit", "/edit/", "/control", "/control/"):
-            payload = CONTROL_PAGE.encode("utf-8")
+            payload = control_page()
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(payload)))

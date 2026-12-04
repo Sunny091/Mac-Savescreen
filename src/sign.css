@@ -1,0 +1,91 @@
+.tavern {
+  /* Anchor the plaque between the hinges and knockers in the cover-cropped painting. */
+  --art: max(100vw, 177.6833vh);
+  --board: min(94vw, calc(var(--art) * .397));
+  --rise: min(11vh, calc(var(--art) * .027));
+  --max-board-height: min(54vh, calc(var(--art) * .302));
+}
+
+.mount {
+  --growth: 0;
+  --height: min(30vh, calc(var(--board) * .239));
+  position: absolute;
+  left: 50%;
+  top: calc(50% - var(--rise) * (1 - var(--growth)));
+  width: var(--board);
+  height: calc(var(--height) + (var(--max-board-height) - var(--height)) * var(--growth));
+  translate: -50% -50%;
+  filter: brightness(var(--board-light, 1)) drop-shadow(0 2px 1px #110704) drop-shadow(0 7px 5px #100300bf);
+}
+
+/* Both leaves follow the same fracture. Only the wood recedes from the
+   joint, so a letter crossing it is still readable with the doors shut. */
+.sign {
+  --fracture: 50.9% 0%, 50.41% 6%, 50.57% 8%, 49.93% 13%,
+    50.03% 16%, 48.83% 25%, 49.39% 23%, 49.14% 31%,
+    50.38% 40%, 50.17% 44%, 50.85% 49%, 50.32% 56%,
+    50.55% 58%, 49.75% 67%, 49.92% 72%, 48.94% 82%,
+    49.79% 78%, 49.54% 87%, 50.26% 92%, 49.91% 100%;
+  --cut: polygon(0 0, var(--fracture), 0 100%);
+  --offset: -.26%;
+  --edge: 1px 0 0 #93582e;
+  position: absolute;
+  inset: 0;
+  clip-path: var(--cut);
+}
+
+.second .sign {
+  --cut: polygon(100% 0, var(--fracture), 100% 100%);
+  --offset: .26%;
+  --edge: -1px 0 0 #d29552;
+}
+
+.timber {
+  position: absolute;
+  inset: 0;
+  filter: drop-shadow(var(--edge)) drop-shadow(0 0 2px #090301);
+}
+
+.timber::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("./bolted-oak.png") center 47% / 100% 158% no-repeat;
+  clip-path: var(--cut);
+  transform: translateX(var(--offset));
+}
+
+.inscription {
+  position: absolute;
+  inset: 13% 8% 14%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: #ffe6a7;
+  font-family: "Snell Roundhand", "Apple Chancery", "Brush Script MT", "Segoe Script", "Songti TC", cursive;
+  font-size: 120px;
+  font-weight: bold;
+  line-height: 1.25;
+  text-align: center;
+  text-shadow: 0 -2px 1px #160803, 0 2px 0 #693416, 0 4px 5px #160603;
+}
+
+.inscription p {
+  width: 100%;
+  flex: none;
+  margin: auto 0;
+  padding-inline: 0.22em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+@media (orientation: portrait) {
+  .tavern {
+    --art: max(100vw, 56.2799vh);
+    --board: min(94vw, calc(var(--art) * .55));
+    --rise: calc(var(--art) * .018);
+    --max-board-height: min(45vh, calc(var(--art) * .4));
+  }
+  .mount { --height: calc(var(--board) * .284); }
+}

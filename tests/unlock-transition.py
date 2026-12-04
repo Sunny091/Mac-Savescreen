@@ -1,0 +1,97 @@
+"""Run with python3 tests/unlock-transition.py (Playwright Chromium)."""
+from pathlib import Path
+from subprocess import run
+from tempfile import TemporaryDirectory
+from urllib.parse import urlparse
+
+from playwright.sync_api import sync_playwright
+
+root = Path(__file__).resolve().parents[1]
+rooms = [
+    ("01-left-hearth.png", 1440, 2560),
+    ("02-center-taproom.png", 2560, 1440),
+    ("03-right-gallery.png", 2560, 1440),
+    ("04-ipad-guestroom.png", 1194, 834),
+]
+
+with TemporaryDirectory() as folder, sync_playwright() as pw:
+    run(["bash", "macos/build-transition.sh", folder], cwd=root, check=True)
+    web = Path(folder) / "web"
+    run(["npm", "run", "build", "--", "--outDir", str(web)], cwd=root, check=True)
+    message = "A quiet evening\n<Welcome> & good night"
+
+    def serve(route):
+        path = urlparse(route.request.url).path.lstrip("/")
+        if path in ("message.txt", "version"):
+            route.fulfill(body=message if path == "message.txt" else "dragon")
+        else:
+            route.fulfill(path=web / (path or "index.html"))
+
+    browser = pw.chromium.launch()
+    for room, width, height in rooms:
+        page = browser.new_page(viewport={"width": width, "height": height},
+                                device_scale_factor=2 if room.startswith("04-") else 1)
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("requestfailed", lambda request: errors.append(request.url))
+        page.route("http://saver.test/**", serve)
+        page.goto("http://saver.test/")
+        page.wait_for_function("document.querySelector('.mount p')?.textContent.length > 0")
+        page.add_style_tag(content=".ember { display: none }")
+        closed = page.screenshot()
+        page.goto((Path(folder) / "index.html").as_uri())
+        page.evaluate("file => warm(file)", room)
+        for mode in ["dragon", "terminal"]:
+            page.evaluate("args => prepare(...args)", [mode, message])
+            label = page.locator(".left .inscription p" if mode == "dragon" else "#output")
+            assert label.is_visible() and label.text_content() == message
+            if mode == "dragon":
+                assert page.screenshot() == closed, "The handoff changed the closed door"
+                assert page.locator(".right .inscription p").text_content() == message
+                # The edge of the painting must stay pixel-still as the leaves
+                # start moving. A second cover crop here looks like a camera jolt.
+                edge = dict(x=0, y=0, width=width // 8, height=height)
+                wall = page.screenshot(clip=edge)
+                for progress in [0.001, 0.08, 0.2, 0.34]:
+                    page.evaluate("t => renderTransition(t)", progress)
+                    assert page.locator("#facade").bounding_box() == dict(x=0, y=0, width=width, height=height)
+                    assert page.screenshot(clip=edge) == wall, f"Wall moved at {progress}"
+                page.evaluate("renderTransition(.35)")
+                assert page.locator(".mount").evaluate_all("""mounts => {
+                    const [a, b] = mounts.map(m => m.getBoundingClientRect());
+                    return a.x < b.x && Math.abs(a.y - b.y) < 1 &&
+                        mounts.every(m => getComputedStyle(m.querySelector('.sign')).clipPath !== 'none');
+                }""")
+                page.evaluate("args => prepare(...args)", [mode, message])
+            frames = []
+            for time in [0, 400, 600, 900]:
+                page.evaluate("t => renderTransition(t / 1000)", time)
+                frames.append(page.screenshot(type="jpeg", quality=82))
+            assert len(set(frames)) == 4
+            if mode == "dragon":
+                assert page.locator("#facade").evaluate("el => el.style.opacity") == "0"
+                assert page.locator("#room").bounding_box() == dict(x=0, y=0, width=width, height=height)
+                page.evaluate("args => prepare(...args)", [mode, message])
+                page.evaluate("beginCinema(true)")
+                assert page.screenshot() == closed, "Preview must start with the original door"
+                page.evaluate("renderTransition(.13)")
+                dark = page.screenshot()
+                page.evaluate("beginCinema(false)")
+                assert page.screenshot() == dark and dark != closed
+                page.evaluate("renderTransition(.12)")
+                assert page.locator(".lower").evaluate("el => +el.style.opacity") > .9
+                board = page.locator(".mount").first.bounding_box()
+                upper = page.locator(".upper").bounding_box()
+                lower = page.locator(".lower").bounding_box()
+                assert abs(upper["y"] + upper["height"] - board["y"]) < 1
+                assert abs(lower["y"] - board["y"] - board["height"]) < 1
+                page.evaluate("renderTransition(.9)")
+                assert page.locator("#facade").evaluate("el => el.style.opacity") == "0"
+            page.evaluate("stopScene()")
+            assert label.text_content() == ""
+        page.evaluate("prepare('dragon', 'Long message '.repeat(100))")
+        assert page.locator(".inscription").evaluate_all("els => els.every(el => el.scrollWidth <= el.clientWidth)")
+        assert not errors, errors
+        print(room, "passed")
+        page.close()
+    browser.close()

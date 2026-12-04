@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'">
+  <link rel="stylesheet" href="sign.css">
+  <link rel="stylesheet" href="transition.css">
+  <script defer src="scene.js"></script>
+</head>
+<body>
+  <svg width="0" height="0" aria-hidden="true">
+    <defs>
+      <clipPath id="outside" clipPathUnits="objectBoundingBox"><path clip-rule="evenodd"/></clipPath>
+      <clipPath id="inside" clipPathUnits="objectBoundingBox"><path/></clipPath>
+    </defs>
+  </svg>
+  <main class="tavern">
+    <img id="room" alt="">
+    <div id="facade">
+      <div id="opening">
+        <div class="leaf left">
+          <div class="slab"><div class="wood"></div></div>
+          <div class="mount"><article class="sign"><div class="timber"></div><div class="inscription"><p></p></div></article></div>
+        </div>
+        <div class="leaf right" aria-hidden="true"><div class="slab"><div class="wood"></div></div></div>
+        <div id="light"></div>
+      </div>
+      <div class="wall"></div>
+    </div>
+    <div id="cinema" hidden aria-hidden="true">
+      <div class="dusk"></div>
+      <div class="shade"></div>
+      <div class="leak upper"></div>
+      <div class="leak lower"></div>
+      <div class="threshold"></div>
+    </div>
+  </main>
+  <main id="terminal" hidden>
+    <div class="line"><span>&gt;</span><pre><span id="output"></span><i></i></pre></div>
+    <div id="trace"></div>
+  </main>
+</body>
+</html>
