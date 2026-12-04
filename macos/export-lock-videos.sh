@@ -10,7 +10,7 @@ fi
 work="$(mktemp -d "${TMPDIR:-/tmp}/savescreen-export.XXXXXXXX")"
 trap 'rm -rf "$work"' EXIT
 bash macos/build-transition.sh "$work/scene"
-swiftc -swift-version 6 -parse-as-library macos/UnlockTransition.swift macos/export/LockMovies.swift -o "$work/export"
+swiftc -swift-version 6 -D LOCK_MOVIE_CLI -parse-as-library macos/UnlockTransition.swift macos/LockMovies.swift -o "$work/export"
 out="${1:-$HOME/Movies/SaveScreen}"
 mkdir -p "$out"
 folder="$(mktemp -d "$out/Lock-$(date +%Y%m%d-%H%M%S)-XXXXXX")"

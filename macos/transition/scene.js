@@ -9,8 +9,10 @@ let outsideFire, insideFire;
 const left = $(".left"), right = $(".right"), light = $("#light");
 const first = $(".mount"), second = first.cloneNode(true);
 second.classList.add("second");
-right.append(second);
+right.insertBefore(second, right.querySelector(".shading"));
 const mounts = [first, second];
+const shadows = [...document.querySelectorAll(".shading")];
+const veil = $("#veil"), warmth = $("#warmth");
 const cinema = $("#cinema"), shade = $(".shade"), dusk = $(".dusk");
 const upper = $(".upper"), lower = $(".lower"), threshold = $(".threshold");
 const line = $(".line"), trace = $("#trace");
@@ -84,61 +86,138 @@ window.beginCinema = fromDoor => {
   draw(0);
 };
 
-function lightDoor(t) {
+function cinemaTime(t) {
   const dip = fadeInFromDoor ? .13 : 0;
-  const u = clamp((t - dip) / (1 - dip));
-  const dark = dip ? ease(t, 0, dip) : 1;
-  shade.style.opacity = dark * (1 - ease(u, .015, .28));
-  dusk.style.opacity = dark * (1 - ease(u, .09, .38));
-  const spill = 1 - ease(u, .18, .26);
-  lower.style.opacity = ease(u, 0, .12) * spill;
-  upper.style.opacity = ease(u, .035, .16) * spill;
-  threshold.style.opacity = ease(u, .04, .18) * (1 - ease(u, .24, .36));
-  // Withdraw the fixed seam before the camera starts moving.
-  return clamp((u - .14) / .86);
+  return clamp((t - dip) / (1 - dip));
 }
 
-function draw(t) {
+function doorTime(t) {
+  return cinema.hidden ? t : clamp((cinemaTime(t) - .14) / .86);
+}
+
+function lightDoor(t, set) {
+  const u = cinemaTime(t);
+  const dark = fadeInFromDoor ? ease(t, 0, .13) : 1;
+  set(shade, { opacity: dark * (1 - ease(u, .015, .28)) });
+  set(dusk, { opacity: dark * (1 - ease(u, .09, .38)) });
+  const spill = 1 - ease(u, .18, .26);
+  set(lower, { opacity: ease(u, 0, .12) * spill });
+  set(upper, { opacity: ease(u, .035, .16) * spill });
+  set(threshold, { opacity: ease(u, .04, .18) * (1 - ease(u, .24, .36)) });
+}
+
+// Still-frame checks and compositor playback use the same motion curves.
+function pose(t, set) {
   if (terminal) {
     const collapse = ease(t, .06, .46);
     const erase = ease(t, .43, .76);
-    line.style.transform = "scaleY(" + (1 - .99 * collapse) + ")";
-    line.style.opacity = 1 - ease(t, .32, .47);
-    trace.style.opacity = ease(t, .31, .45) * (1 - ease(t, .68, .78));
-    trace.style.transform = "scaleX(" + (1 - .998 * erase) + ")";
+    set(line, { transform: "scaleY(" + (1 - .99 * collapse) + ")", opacity: 1 - ease(t, .32, .47) });
+    set(trace, { transform: "scaleX(" + (1 - .998 * erase) + ")",
+      opacity: ease(t, .31, .45) * (1 - ease(t, .68, .78)) });
     return;
   }
   const { gap, spanX, spanY, zoom } = geometry;
-  const motion = cinema.hidden ? t : lightDoor(t);
-  // The pinned lock frame must stay identical to the static system wallpaper.
-  const now = Date.now() / 1000;
-  outsideFire?.paint(now, ease(t, 0, .12) * (1 - ease(t, .72, .86)));
-  if (!liveDesktop) insideFire?.paint(now, ease(motion, .04, .25));
+  if (!cinema.hidden) lightDoor(t, set);
+  const motion = doorTime(t);
   const swing = ease(motion, 0, .68);
-  facade.classList.toggle("closed", swing === 0);
-  left.style.transform = swing ? "rotateY(" + 112 * swing + "deg)" : "none";
-  right.style.transform = swing ? "rotateY(" + -112 * swing + "deg)" : "none";
-  opening.style.setProperty("--shade", .77 * swing);
-  opening.style.setProperty("--warmth", cinema.hidden ? 0 : 1 - ease(motion, .11, .34));
-  light.style.opacity = ease(motion, cinema.hidden ? .1 : .025, .32) * (1 - ease(motion, .32, .65));
+  set(left, { transform: "rotateY(" + 112 * swing + "deg)" });
+  set(right, { transform: "rotateY(" + -112 * swing + "deg)" });
+  for (const shadow of shadows) set(shadow, { opacity: .77 * swing });
+  set(warmth, { opacity: cinema.hidden ? 0 : ease(motion, 0, .025) * (1 - ease(motion, .11, .34)) });
+  set(light, { opacity: ease(motion, cinema.hidden ? .1 : .025, .32) * (1 - ease(motion, .32, .65)) });
 
   const advance = ease(motion, .34, .86);
   const scale = zoom ** advance;
-  facade.style.transform = advance ? "translateY(" + (-gap * advance) + "px) scale(" + scale + ")" : "none";
-  facade.style.opacity = 1 - ease(t, .76, .86);
+  set(facade, {
+    transform: "translateY(" + (-gap * advance) + "px) scale(" + scale + ")",
+    opacity: 1 - ease(t, .76, .86),
+  });
   if (liveDesktop) {
     // Only the painted doorway moves. Dim bright windows as the crack opens,
     // then leave the underlying desktop at its native position and brightness.
-    tavern.style.setProperty("--veil", .32 * (1 - ease(motion, .18, .68)));
-    return;
+    set(veil, { opacity: .32 * (1 - ease(motion, .18, .68)) });
+    return motion;
   }
   // The room moves more slowly than the doorway. Its final pixels align
   // with the desktop wallpaper, including when the display is vertical.
   const inside = Math.min(1, Math.max(spanX, spanY) * scale + .015);
   const shift = gap * (1 - advance) * clamp((1 - inside) * 6);
-  room.style.transform = "translateY(" + shift + "px) scale(" + inside + ")";
-  room.style.filter = "brightness(" + (.77 + .23 * ease(t, .25, .78)) + ")";
+  set(room, {
+    transform: "translateY(" + shift + "px) scale(" + inside + ")",
+    filter: "brightness(" + (.77 + .23 * ease(t, .25, .78)) + ")",
+  });
+  return motion;
 }
+
+function paintFire(t, motion) {
+  const now = Date.now() / 1000;
+  outsideFire?.paint(now, ease(t, 0, .12) * (1 - ease(t, .72, .86)));
+  if (!liveDesktop) insideFire?.paint(now, ease(motion, .04, .25));
+}
+
+function draw(t) {
+  const motion = pose(t, (node, style) => Object.assign(node.style, style));
+  if (terminal) return;
+  facade.classList.toggle("closed", motion === 0);
+  paintFire(t, motion);
+}
+
+let tracks = [], fireFrame = 0;
+function cancelPlayback() {
+  cancelAnimationFrame(fireFrame);
+  for (const track of tracks) track.cancel();
+  tracks = [];
+}
+
+// Compile once while the native cover is still up. WebKit interpolates the
+// transforms independently of JS, including when a flame update misses a frame.
+window.armTransition = duration => {
+  cancelPlayback();
+  if (!terminal) facade.classList.remove("closed");
+  const frames = new Map();
+  const collect = (node, style) => {
+    if (!frames.has(node)) frames.set(node, []);
+    frames.get(node).push(style);
+  };
+  // Reuse one lit exterior during the short camera move. Redrawing four
+  // WebGL atlases into canvas while scaling the facade stalls WebKit. The
+  // wallpaper and exported movie still use the full moving flame simulation.
+  const sconces = $("#sconces");
+  if (!terminal) outsideFire?.paint(Date.now() / 1000);
+  for (let i = 0; i <= 120; i++) {
+    const t = i / 120;
+    pose(t, collect);
+    if (!terminal) {
+      const glow = .94 + .04 * Math.sin(17 * t) + .02 * Math.sin(31 * t);
+      collect(sconces, { opacity: glow * ease(t, 0, .12) * (1 - ease(t, .72, .86)) });
+    }
+  }
+  for (const [node, values] of frames) {
+    const track = node.animate(values, { duration, fill: "both" });
+    track.pause();
+    track.currentTime = 0;
+    tracks.push(track);
+  }
+  return true;
+};
+
+window.playTransition = (epochMS, duration) => {
+  if (!tracks.length) window.armTransition(duration);
+  const start = epochMS - performance.timeOrigin;
+  for (const track of tracks) track.startTime = start;
+  if (terminal || liveDesktop) return true;
+  let last = -Infinity;
+  function flicker(now) {
+    const t = clamp((now - start) / duration);
+    if (now - last >= 50) {
+      insideFire?.paint(Date.now() / 1000, ease(doorTime(t), .04, .25));
+      last = now;
+    }
+    if (t < 1) fireFrame = requestAnimationFrame(flicker);
+  }
+  fireFrame = requestAnimationFrame(flicker);
+  return true;
+};
 
 // RoomWindow loads its own copy of the local scene underneath Finder's icons.
 window.showWallpaper = async file => {
@@ -159,7 +238,9 @@ window.warm = async file => {
   insideFire = firelight(room, roomImage, file);
   return true;
 };
+let terminalGlyphs = [];
 window.prepare = (mode, message, desktop = false, still = false) => {
+  cancelPlayback();
   cinema.hidden = true;
   terminal = mode === "terminal";
   liveDesktop = !terminal && desktop;
@@ -168,7 +249,10 @@ window.prepare = (mode, message, desktop = false, still = false) => {
   $("#terminal").hidden = !terminal;
   const text = message.replace(/\r\n?/g, "\n").trimEnd();
   if (terminal) {
-    $("#output").textContent = text || "Awaiting message...";
+    const content = text || "Awaiting message...";
+    $("#output").textContent = content;
+    terminalGlyphs = Array.from(new Intl.Segmenter().segment(content), part => part.segment);
+    line.querySelector("i").style.opacity = "1";
   } else {
     layout();
     // Compile and draw offscreen before the first moving frame. The lock
@@ -182,10 +266,18 @@ window.prepare = (mode, message, desktop = false, still = false) => {
   draw(0);
   return true;
 };
-// AppKit supplies one shared progress value, even when WebKit throttles a
-// recently hidden panel's requestAnimationFrame callbacks.
+// Deterministic single-frame rendering for artwork checks.
 window.renderTransition = draw;
 window.renderLockFrame = (seconds, period) => {
+  if (terminal) {
+    const output = $("#output");
+    const duration = Math.min(period * .55, terminalGlyphs.length * .09);
+    const count = Math.floor(terminalGlyphs.length * Math.min(1, seconds / duration));
+    output.textContent = terminalGlyphs.slice(0, count).join("");
+    line.querySelector("i").style.opacity = seconds % 1 < .58 ? "1" : "0";
+    output.parentElement.scrollTop = output.parentElement.scrollHeight;
+    return;
+  }
   outsideFire.loopFrame(seconds, period);
   const scroll = .5 - .5 * Math.cos(2 * Math.PI * seconds / period);
   for (const text of document.querySelectorAll(".inscription p")) {
@@ -196,6 +288,7 @@ window.renderLockFrame = (seconds, period) => {
   }
 };
 window.stopScene = () => {
+  cancelPlayback();
   for (const mount of mounts) {
     const text = mount.querySelector("p");
     text.getAnimations().forEach(animation => animation.cancel());

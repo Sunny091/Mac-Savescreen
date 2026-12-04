@@ -4,7 +4,9 @@ import WebKit
 
 // Render the same WebKit scene and logical display size as the native handoff.
 // No window is ordered on screen and no desktop pixels enter the movie.
+#if LOCK_MOVIE_CLI
 @main
+#endif
 struct LockMovies {
     static let fps: Int32 = 30
     static let seconds = 16
@@ -14,6 +16,12 @@ struct LockMovies {
         init(_ message: String) { errorDescription = message }
     }
 
+    @MainActor static func dimensions(_ screen: NSScreen) -> String {
+        let scale = screen.backingScaleFactor
+        return "\(Int(screen.frame.width * scale))x\(Int(screen.frame.height * scale))-\(Int(scale))x"
+    }
+
+    #if LOCK_MOVIE_CLI
     @MainActor static func main() {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
@@ -27,12 +35,9 @@ struct LockMovies {
                 let message = try String(contentsOf: args[2], encoding: .utf8)
                 var rendered = Set<String>()
                 for screen in NSScreen.screens {
-                    let size = screen.frame.size
-                    let scale = screen.backingScaleFactor
-                    let width = Int(size.width * scale), height = Int(size.height * scale)
-                    let name = "Tavern-\(width)x\(height)-\(Int(scale))x"
+                    let name = "Tavern-" + dimensions(screen)
                     guard rendered.insert(name).inserted else { continue }
-                    try await export(screen, width, height, assets: args[1], message: message,
+                    try await export(screen, assets: args[1], mode: "dragon", message: message,
                                      output: args[3].appendingPathComponent(name + ".mov"))
                 }
                 guard !rendered.isEmpty else { throw Failure("No displays connected.") }
@@ -45,8 +50,13 @@ struct LockMovies {
         app.run()
     }
 
-    @MainActor static func export(_ screen: NSScreen, _ width: Int, _ height: Int,
-                                  assets: URL, message: String, output: URL) async throws {
+    #endif
+
+    @MainActor static func export(_ screen: NSScreen, assets: URL, mode: String,
+                                  message: String, output: URL,
+                                  progress: (Int) -> Void = { _ in }) async throws {
+        let width = Int(screen.frame.width * screen.backingScaleFactor)
+        let height = Int(screen.frame.height * screen.backingScaleFactor)
         let panel = TransitionPanel(screen: screen, room: UnlockTransition.rooms[1], assets: assets)
         defer { panel.close() }
         let deadline = ContinuousClock.now + .seconds(15)
@@ -54,7 +64,8 @@ struct LockMovies {
             guard ContinuousClock.now < deadline else { throw Failure("The door artwork did not load.") }
             try await Task.sleep(for: .milliseconds(50))
         }
-        try await panel.prepare(mode: "dragon", message: message, pinFirstFrame: false)
+        try await panel.prepare(mode: mode, message: message, pinFirstFrame: false)
+        let rate: Int32 = mode == "terminal" ? 15 : fps
 
         let temp = output.deletingLastPathComponent().appendingPathComponent(".\(UUID().uuidString).mov")
         let writer = try AVAssetWriter(outputURL: temp, fileType: .mov)
@@ -63,8 +74,8 @@ struct LockMovies {
             AVVideoWidthKey: width, AVVideoHeightKey: height,
             AVVideoCompressionPropertiesKey: [
                 AVVideoAverageBitRateKey: 16_000_000,
-                AVVideoMaxKeyFrameIntervalKey: Int(fps) * 2,
-                AVVideoExpectedSourceFrameRateKey: Int(fps)
+                AVVideoMaxKeyFrameIntervalKey: Int(rate) * 2,
+                AVVideoExpectedSourceFrameRateKey: Int(rate)
             ],
             AVVideoColorPropertiesKey: [
                 AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2,
@@ -85,8 +96,10 @@ struct LockMovies {
         }
         writer.startSession(atSourceTime: .zero)
         guard let pool = adapter.pixelBufferPool else { throw Failure("No encoder buffers.") }
-        let count = seconds * Int(fps)
+        let count = seconds * Int(rate)
         for frame in 0..<count {
+            try Task.checkCancellation()
+            progress(frame * 100 / count)
             if frame % 120 == 0 { print("\(output.lastPathComponent): \(frame)/\(count)") }
             let waitUntil = ContinuousClock.now + .seconds(20)
             while !input.isReadyForMoreMediaData {
@@ -96,20 +109,35 @@ struct LockMovies {
                 try await Task.sleep(for: .milliseconds(5))
             }
             _ = try await panel.page.callAsyncJavaScript("renderLockFrame(t, period); return true",
-                arguments: ["t": Double(frame) / Double(fps), "period": seconds], in: nil, contentWorld: .page)
+                arguments: ["t": Double(frame) / Double(rate), "period": seconds], in: nil, contentWorld: .page)
             let image = try await panel.page.takeSnapshot(configuration: nil)
             try autoreleasepool {
                 let buffer = try pixels(image, width, height, pool)
-                let time = CMTime(value: Int64(frame), timescale: fps)
+                let time = CMTime(value: Int64(frame), timescale: rate)
                 guard adapter.append(buffer, withPresentationTime: time) else {
                     throw writer.error ?? Failure("Failed to append frame \(frame).")
                 }
             }
         }
-        writer.endSession(atSourceTime: CMTime(value: Int64(count), timescale: fps))
+        writer.endSession(atSourceTime: CMTime(value: Int64(count), timescale: rate))
         input.markAsFinished()
         await writer.finishWriting()
         guard writer.status == .completed else { throw writer.error ?? Failure("Incomplete movie.") }
+        try Task.checkCancellation()
+        // Aerial ignores regular files <= 100 KB. A very short Terminal
+        // message can compress below that. A QuickTime free atom adds no frames.
+        if mode == "terminal" {
+            let file = try FileHandle(forWritingTo: temp)
+            defer { try? file.close() }
+            let padding = 100_009 - Int(try file.seekToEnd())
+            if padding >= 8 {
+                var length = UInt32(padding).bigEndian
+                var atom = Data(bytes: &length, count: 4)
+                atom.append(contentsOf: "free".utf8)
+                atom.append(Data(count: padding - 8))
+                try file.write(contentsOf: atom)
+            }
+        }
         try FileManager.default.moveItem(at: temp, to: output)
         print("Saved \(output.path)")
     }

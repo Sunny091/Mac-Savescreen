@@ -44,7 +44,24 @@ The [shared renderer](../src/firelight.js) anchors the flames in the source pain
 
 Keep the menu app running for animated room desktops. The effect follows the assigned room files even with **Tavern Lock Background** off or Terminal selected. The downloaded PNG files stay unchanged. Reduce Motion pauses the fire independently of **Play with Reduce Motion**, which controls unlock playback.
 
-The macOS password prompt uses a still door image. To see moving flames while away, select WebViewScreenSaver, set macOS to require a password immediately after the saver starts, and use a Start Screen Saver hot corner. The fire stops when macOS displays its own password background.
+With the default WebViewScreenSaver setup, flames move during the saver but the macOS password background uses a still image.
+
+### Aerial movie sync
+
+Optional, tested with [Aerial 4.1.12](https://aerialscreensaver.github.io/download/). Aerial replaces the macOS wallpaper and saver provider. It does not replace SaveScreen's editor, room windows or unlock animation. macOS controls when video runs on the lock screen. This does not customize startup or FileVault.
+
+1. Record the previous wallpaper and saver on each display and Space. Connect Sidecar if used. Assign the room images first and reinstall the menu app with `bash macos/install-menu.sh`.
+2. Before switching providers, right-click SaveScreen and enable **Sync Movies to Aerial** so it remembers the rooms. If Aerial has not created My Videos yet, open it and retry. Keep both apps running.
+3. Choose Aerial as wallpaper and saver. In Video Library select **Independent**, loop in order at **1x**, and create one playlist per resolution. Each playlist needs exactly the matching `SaveScreen-SIZE.mov` and `SaveScreen-SIZE-loop.mov` from **My Videos**. Shift-click Play to assign it to each matching display. Identical displays can use the same playlist.
+4. Edit the message or select Dragon / Terminal in SaveScreen as usual. Reopen its right-click menu to check export progress. A new resolution needs a new playlist. Do not rename or reimport the managed files.
+
+**Timing.** After three quiet seconds, SaveScreen renders each connected size in the background. A fresh Dragon batch can take several minutes. Movies are silent 16-second loops. The two names share storage but make Aerial open the updated file when it advances. A paused display may keep the old note. For immediate refresh **after export**, use Aerial → Video Library → Home → Next video (all displays). Aerial's Auto-Advance is an optional fallback. Library thumbnails may lag behind playback.
+
+For faster updates, turn off **Aerial Settings → Wallpaper → Pause when wallpaper is hidden**. Otherwise the room windows or other apps can pause the underlying video. Continuous playback uses more energy. Sleep, thermal pauses and macOS lock behavior can still delay updates.
+
+**Privacy.** Notes are baked into the video. Keep them non-sensitive. The private cache is in `~/Library/Application Support/SaveScreen/AerialMovies`. Publication uses owner-only hard links in `/Users/Shared/Aerial/My Videos` on the same volume. Aerial can make its own shared thumbnails. Older media may persist in caches or for disconnected displays.
+
+**Revert.** In System Settings reselect WebViewScreenSaver and the original room wallpaper on each display and Space. Disable **Sync Movies to Aerial** to remove the managed library files. Quit Aerial, undo any new login item and remove only the playlists created for this setup. Quitting alone does not change the macOS provider. Keep unrelated Aerial data intact. The original **Tavern Lock Background** setting governs native room wallpapers again.
 
 ### Experimental movie export
 
@@ -65,6 +82,8 @@ swiftc -swift-version 6 -parse-as-library tests/LockMovieCheck.swift -o "$out/ch
 ## Door reveal
 
 Right-click SaveScreen and choose **Door Reveal**. This preference applies to Dragon previews and playback on all participating displays. It is independent of the lock background and transition timing.
+
+Each display prepares its own motion tracks before playback. The panels share a start time instead of sending every door position across the WebKit bridge. During the brief camera move, the exterior uses a prepared flame image with animated glow. The room desktop and Aerial movies retain the full fire simulation.
 
 - **Live Desktop** (default where available) keeps the doors opaque while closed. As they open, transparent areas expose the windows underneath at their actual size. Nothing captures or restores the pre-lock window arrangement. If a window changes while locked, you see its current state.
 - **Tavern Interior** reveals the room painting first and fades to the desktop at the end.
@@ -120,6 +139,9 @@ For just the local HTTP tests, use `python3 -m unittest discover -s tests` (stan
 
 ```sh
 swiftc -swift-version 6 -parse-as-library -typecheck macos/*.swift
+out="$(mktemp -d)"
+swiftc -swift-version 6 -parse-as-library macos/UnlockTransition.swift macos/LockMovies.swift macos/AerialSync.swift tests/AerialLibraryCheck.swift -o "$out/library"
+"$out/library"
 ```
 
 To check the native doorway alpha on a Mac with transparent WebKit support, run the following in a graphical session. It renders only SaveScreen's own content offscreen.

@@ -17,6 +17,13 @@ rooms = [
 
 
 def check_loop(page):
+    page.evaluate("prepare('terminal', 'e\\u0301\\nReady'); renderLockFrame(.10, 16)")
+    assert page.locator("#output").text_content() == "e\u0301"
+    page.evaluate("renderLockFrame(12, 16)")
+    assert page.locator("#output").text_content() == "e\u0301\nReady"
+    assert page.locator(".line i").evaluate("el => el.style.opacity") == "1"
+    page.evaluate("renderLockFrame(12.8, 16)")
+    assert page.locator(".line i").evaluate("el => el.style.opacity") == "0"
     page.evaluate("prepare('dragon', 'Welcome', false, true); renderLockFrame(0, 16)")
     start = page.screenshot()
     page.evaluate("renderLockFrame(4, 16)")
@@ -83,6 +90,39 @@ def check_desktop(page, message, closed, width, height):
         assert page.screenshot() == final, "Door overlay still affects desktop pixels"
         page.evaluate("document.querySelector('.tavern').style.visibility = ''")
     page.evaluate("document.documentElement.style.background = ''")
+
+
+def check_playback(page):
+    # One start message must drive the whole swing, including after a pause
+    # on the native cover. Do not call renderTransition during playback.
+    page.evaluate("""() => {
+        prepare('dragon', 'Welcome', true);
+        beginCinema(false);
+        armTransition(1000);
+    }""")
+    page.wait_for_timeout(80)
+    page.evaluate("playTransition(Date.now() + 50, 1000)")
+    assert page.evaluate("""() => new Promise(resolve => {
+        const deadline = performance.now() + 2500;
+        let moved = false;
+        function inspect() {
+            const m = new DOMMatrix(getComputedStyle(document.querySelector('.left')).transform);
+            moved ||= m.m11 < .99 && m.m11 > 0;
+            if (getComputedStyle(document.querySelector('#facade')).opacity === '0') return resolve(moved);
+            if (performance.now() > deadline) return resolve(false);
+            requestAnimationFrame(inspect);
+        }
+        inspect();
+    })""")
+    page.evaluate("stopScene()")
+    assert page.evaluate("document.getAnimations().length") == 0
+    page.evaluate("prepare('terminal', 'Ready'); playTransition(Date.now(), 1000)")
+    assert page.evaluate("""async () => {
+        const line = document.querySelector('.line');
+        await Promise.race([line.getAnimations()[0].finished, new Promise(r => setTimeout(r, 2000))]);
+        return getComputedStyle(line).opacity === '0';
+    }""")
+    page.evaluate("stopScene()")
 
 
 with TemporaryDirectory() as folder, sync_playwright() as pw:
@@ -180,6 +220,7 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
         page.evaluate("prepare('dragon', 'Welcome', true); renderTransition(.22)")
         assert page.locator("#sconces .firelight").evaluate("el => +el.style.opacity === 1")
         check_loop(page)
+        check_playback(page)
         page.goto((Path(folder) / "index.html").as_uri())
         page.evaluate("file => showWallpaper(file)", room)
         check_fire(page, "#room")

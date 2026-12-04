@@ -113,6 +113,7 @@ final class TavernWallpaper {
             let previous = defaults.url(forKey: previousKey)
             do {
                 if sidecarEnabled && !assigned {
+                    if UnlockTransition.aerialRoom(screen) != nil { continue }
                     // Reapply after a reconnect, but respect a manually selected replacement.
                     guard previous == nil || previous?.path == current.path,
                           FileManager.default.fileExists(atPath: room.path) else { continue }
@@ -214,8 +215,12 @@ final class TavernWallpaper {
         if !showDoor { restoreWallpapers() }
         for screen in NSScreen.screens {
             guard !Task.isCancelled else { return }
-            guard let current = workspace.desktopImageURL(for: screen),
-                  let original = original(for: current) else { continue }
+            let current = workspace.desktopImageURL(for: screen)
+            let selected = current.flatMap { original(for: $0) }
+            let remembered = UnlockTransition.aerialRoom(screen, remembering: selected?.lastPathComponent)
+            guard let original = selected ?? remembered.map({
+                project.appendingPathComponent("wallpapers/travelers-inn").appendingPathComponent($0)
+            }) else { continue }
             guard let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else { continue }
             active.insert(id)
             do {
@@ -227,7 +232,8 @@ final class TavernWallpaper {
                     window.displayIfNeeded()
                     rooms.updateValue(window, forKey: id)?.close()
                 }
-                guard showDoor, let message else { continue }
+                // Only manage the native wallpaper while it is still a SaveScreen image.
+                guard selected != nil, let current, showDoor, let message else { continue }
                 let door = try await artwork(screen: screen, current: current, original: original, message: message)
                 try Task.checkCancellation()
                 // Respect a manual wallpaper change made while WebKit was drawing.

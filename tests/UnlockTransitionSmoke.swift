@@ -24,8 +24,9 @@ struct UnlockTransitionSmoke {
     }
 
     @MainActor private static func check() async throws {
-        guard CommandLine.arguments.count == 2 else {
-            print("Supply the transition assets directory.")
+        let lockOnly = CommandLine.arguments.count == 3 && CommandLine.arguments.last == "--lock-only"
+        guard CommandLine.arguments.count == 2 || lockOnly else {
+            print("Supply the transition assets directory and optionally --lock-only.")
             exit(2)
         }
         UserDefaults.standard.register(defaults: ["playWithReducedMotion": true])
@@ -61,7 +62,8 @@ struct UnlockTransitionSmoke {
         transition.screenDidUnlock()
         print("No late overlay after early unlock")
 
-        for scenario in ["saver only", "saver then lock", "unlock before saver stop", "lock only", "opt out"] {
+        let scenarios = ["saver only", "saver then lock", "unlock before saver stop", "lock only", "opt out"]
+        for scenario in lockOnly ? ["lock only"] : scenarios {
             print("Testing \(scenario)")
             switch scenario {
             case "opt out": transition.style = .direct
@@ -191,7 +193,7 @@ struct UnlockTransitionSmoke {
                 !window.restarted && (document.querySelector('#terminal').hidden
                     ? document.querySelector('.left .mount').getBoundingClientRect().x <
                       document.querySelector('.right .mount').getBoundingClientRect().x
-                    : parseFloat(document.querySelector('.line').style.opacity) < 1)
+                    : parseFloat(getComputedStyle(document.querySelector('.line')).opacity) < 1)
                 """) as? Bool
             precondition(panel.isVisible && cover(panel) == nil && moving == true)
         }

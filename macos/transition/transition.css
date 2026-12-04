@@ -2,7 +2,8 @@
 body { margin: 0; overflow: hidden; background: #130e0b; }
 body.live-desktop { background: transparent; }
 .live-desktop #room { display: none; }
-.live-desktop .tavern { background: rgb(16 7 4 / var(--veil, 0)); }
+#veil { position: absolute; inset: 0; background: #100704; opacity: 0; }
+body:not(.live-desktop) #veil { display: none; }
 main, #room, #opening, .leaf, .slab, .wood, .wall, #light { position: absolute; inset: 0; }
 #room img { width: 100%; height: 100%; object-fit: cover; }
 #room, #sconces { overflow: hidden; }
@@ -10,20 +11,18 @@ main, #room, #opening, .leaf, .slab, .wood, .wall, #light { position: absolute; 
 #facade { position: absolute; inset: 0; }
 #facade.closed, .wood, .wall { background: var(--exterior) center / cover; }
 .wall { clip-path: url(#outside); }
-.wood, #facade:not(.closed) #opening { clip-path: url(#inside); }
+.wood, .shading::after { clip-path: url(#inside); }
 #facade:not(.closed) #opening { perspective: var(--depth); }
 .left .slab { clip-path: inset(0 50% 0 0); }
 .right .slab { clip-path: inset(0 0 0 50%); }
 #facade:not(.closed) .leaf { backface-visibility: hidden; }
-.slab::after {
+.shading { opacity: 0; }
+.shading::after {
   content: "";
   position: absolute;
   inset: 0;
-  clip-path: url(#inside);
   background: linear-gradient(90deg, #170b04 22%, transparent 49%, #ffbe69 50%, transparent 51%, #170b04 78%);
-  opacity: var(--shade, 0);
 }
-.leaf .mount { --board-light: calc(1 - var(--shade, 0) * .68); }
 
 /* Keep the hinge and sign coordinates fixed even on the still frame. */
 .closed .wall, .closed .slab { visibility: hidden; }
@@ -45,12 +44,11 @@ main, #room, #opening, .leaf, .slab, .wood, .wall, #light { position: absolute; 
     #ffd870bc 49%, #fff4ba 49.7% 50.3%, #ffd870bc 51%, #ff9d385c 54%, #ef6d1024 70%, transparent);
   mask-image: linear-gradient(transparent, black 19%, black 90%, transparent);
 }
-#facade:not(.closed) #opening::before {
-  content: "";
+#warmth {
+  opacity: 0;
   position: absolute;
   inset: 0;
   background: linear-gradient(90deg, transparent 35%, #ffa737 48%, #fff2bb 50%, #ffa737 52%, transparent 65%);
-  opacity: var(--warmth, 0);
 }
 .upper { top: var(--crown); bottom: calc(100% - var(--sign-top)); }
 .lower { top: var(--sign-bottom); bottom: calc(100% - var(--sill)); }

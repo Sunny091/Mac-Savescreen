@@ -12,6 +12,7 @@ final class MenuController: NSObject, NSApplicationDelegate, NSPopoverDelegate, 
     private static let project = URL(fileURLWithPath: Bundle.main.object(forInfoDictionaryKey: "SaveScreenProject") as! String)
     private let transition = UnlockTransition(assets: MenuController.assets, project: MenuController.project)
     private let wallpaper = TavernWallpaper(project: MenuController.project, assets: MenuController.assets)
+    private let aerial = AerialSync(project: MenuController.project, assets: MenuController.assets)
     private let durationLabel = NSTextField(labelWithString: "")
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -23,6 +24,7 @@ final class MenuController: NSObject, NSApplicationDelegate, NSPopoverDelegate, 
         button.sendAction(on: [.leftMouseUp, .rightMouseUp])
 
         wallpaper.start()
+        aerial.start()
         transition.start()
         let content = NSViewController()
         let container = NSView(frame: NSRect(x: 0, y: 0, width: 432, height: 398))
@@ -52,6 +54,17 @@ final class MenuController: NSObject, NSApplicationDelegate, NSPopoverDelegate, 
     @objc private func toggleWallpaper() {
         wallpaper.enabled.toggle()
     }
+
+    @objc private func toggleAerial() {
+        do {
+            try aerial.setEnabled(!aerial.enabled)
+            wallpaper.start()
+        } catch {
+            NSAlert(error: error).runModal()
+        }
+    }
+
+    @objc private func retryAerial() { aerial.start() }
 
     @objc private func toggleExactSize() {
         wallpaper.exactSize.toggle()
@@ -138,6 +151,14 @@ final class MenuController: NSObject, NSApplicationDelegate, NSPopoverDelegate, 
             }
             if let error = wallpaper.lastError {
                 menu.addItem(withTitle: error, action: nil, keyEquivalent: "")
+            }
+            let sync = menu.addItem(withTitle: "Sync Movies to Aerial", action: #selector(toggleAerial), keyEquivalent: "")
+            sync.target = self
+            sync.state = aerial.enabled ? .on : .off
+            sync.toolTip = "Publish message movies to Aerial’s shared library. Aerial may cache thumbnails. Turning off removes links, not macOS settings."
+            if aerial.enabled {
+                menu.addItem(withTitle: aerial.status, action: nil, keyEquivalent: "")
+                menu.addItem(withTitle: "Retry Aerial Sync", action: #selector(retryAerial), keyEquivalent: "").target = self
             }
             let reveals = NSMenu()
             reveals.autoenablesItems = false

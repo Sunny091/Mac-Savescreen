@@ -43,7 +43,6 @@ final class TransitionPanel: NSPanel, WKNavigationDelegate {
     private let room: String
     private let assets: URL
     private(set) var ready = false
-    private var drawing = false
     private var still: NSImageView?
     private(set) var liveFrameReady = false
     private(set) var zoomLayer: CALayer?
@@ -201,14 +200,16 @@ final class TransitionPanel: NSPanel, WKNavigationDelegate {
         CATransaction.commit()
     }
 
-    func waitForLiveFrame(cinema: Bool) {
+    func waitForLiveFrame(cinema: Bool, duration: Double) {
         guard let still else { return }
         Task { [weak still] in
             let painted = try? await page.callAsyncJavaScript("""
                 if (cinema) beginCinema(fromDoor);
+                armTransition(duration);
                 return new Promise(resolve => requestAnimationFrame(() =>
                     requestAnimationFrame(() => resolve(true))));
-                """, arguments: ["cinema": cinema, "fromDoor": darkLayer == nil], in: nil, contentWorld: .page)
+                """, arguments: ["cinema": cinema, "fromDoor": darkLayer == nil, "duration": duration * 1000],
+                in: nil, contentWorld: .page)
             guard let still, self.still === still else { return }
             liveFrameReady = painted as? Bool == true
         }
@@ -233,14 +234,10 @@ final class TransitionPanel: NSPanel, WKNavigationDelegate {
         liveFrameReady = false
     }
 
-    func render(_ progress: Double) {
-        // Drop late frames rather than queueing stale poses in a slow web process.
-        guard !drawing else { return }
-        drawing = true
-        page.evaluateJavaScript("renderTransition(\(progress))") {
-            [weak self] _, error in
-            self?.drawing = false
-            if error != nil { self?.orderOut(nil) }
+    func playScene(start: Date, duration: Double) {
+        page.evaluateJavaScript("playTransition(\(start.timeIntervalSince1970 * 1000), \(duration * 1000))") {
+            _, error in
+            if let error { NSLog("SaveScreen playback: %@", error.localizedDescription) }
         }
     }
 }
@@ -249,6 +246,24 @@ final class TransitionPanel: NSPanel, WKNavigationDelegate {
 final class UnlockTransition: NSObject {
     static let guestRoom = "04-ipad-guestroom.png"
     static let rooms = ["01-left-hearth.png", "02-center-taproom.png", "03-right-gallery.png", guestRoom]
+
+    // A wallpaper extension may not expose an image URL. Remember the actual
+    // room per display, independently of screen order and the active Space.
+    static func aerialRoom(_ screen: NSScreen, remembering name: String? = nil) -> String? {
+        let defaults = UserDefaults.standard
+        guard defaults.bool(forKey: "aerialMovieSync"),
+              let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber,
+              let uuid = CGDisplayCreateUUIDFromDisplayID(id.uint32Value)?.takeRetainedValue() else { return nil }
+        let key = "aerialRoom:" + (CFUUIDCreateString(nil, uuid) as String)
+        if let name, rooms.contains(name), defaults.string(forKey: key) != name {
+            defaults.set(name, forKey: key)
+        }
+        if let saved = defaults.string(forKey: key), rooms.contains(saved) { return saved }
+        if defaults.bool(forKey: "sidecarGuestRoom"), screen.localizedName.localizedCaseInsensitiveContains("Sidecar") {
+            return guestRoom
+        }
+        return nil
+    }
     private let defaults = UserDefaults.standard
     private let assets: URL
     private let project: URL
@@ -483,9 +498,9 @@ final class UnlockTransition: NSObject {
         let rooms = Self.rooms
         let screens = NSScreen.screens.sorted { $0.frame.minX < $1.frame.minX }
         let matches = screens.compactMap { screen -> (NSScreen, String)? in
-            guard let url = NSWorkspace.shared.desktopImageURL(for: screen),
-                  rooms.contains(url.lastPathComponent) else { return nil }
-            return (screen, url.lastPathComponent)
+            if let name = NSWorkspace.shared.desktopImageURL(for: screen)?.lastPathComponent,
+               rooms.contains(name) { return (screen, name) }
+            return Self.aerialRoom(screen).map { (screen, $0) }
         }
         // An extra display (e.g. Sidecar) must not displace the right-hand room.
         let firstWide = screens.first { $0.frame.width >= $0.frame.height }
@@ -522,6 +537,8 @@ final class UnlockTransition: NSObject {
         phase = .revealing
         startZoom()
         let cinema = mode == "dragon" && style == .cinema
+        let blend = mode == "terminal" ? 0.0 : 0.06
+        let duration = seconds - blend
         // Overlap WebKit wake-up with the native desktop zoom. Reveal the
         // first sliver of light only after the desktop has settled.
         let revealAt = panels.contains(where: { $0.darkLayer != nil })
@@ -540,7 +557,7 @@ final class UnlockTransition: NSObject {
                 }
                 if panels.allSatisfy({ $0.occlusionState.contains(.visible) }) {
                     if !requested {
-                        panels.forEach { $0.waitForLiveFrame(cinema: cinema) }
+                        panels.forEach { $0.waitForLiveFrame(cinema: cinema, duration: duration) }
                         requested = true
                     }
                     if panels.allSatisfy(\.liveFrameReady), CACurrentMediaTime() >= revealAt {
@@ -552,7 +569,7 @@ final class UnlockTransition: NSObject {
                             guard generation == token, !Task.isCancelled else { return }
                         }
                         NSLog("SaveScreen: all displays ready, starting transition")
-                        animate(mode: mode, handoff: true)
+                        animate(mode: mode, duration: duration, blend: blend)
                         return
                     }
                 }
@@ -601,11 +618,15 @@ final class UnlockTransition: NSObject {
                 }
                 try Task.checkCancellation()
                 guard panels.allSatisfy(\.ready) else { stop(); return }
+                let previewDuration = seconds
                 for panel in panels {
                     try Task.checkCancellation()
                     try await panel.prepare(mode: mode, message: message, pinFirstFrame: waitForUnlock,
                                             cinemaPreview: !waitForUnlock && mode == "dragon" && style == .cinema,
                                             reveal: reveal)
+                    if !waitForUnlock {
+                        _ = try await panel.page.evaluateJavaScript("armTransition(\(previewDuration * 1000))")
+                    }
                 }
                 try Task.checkCancellation()
                 guard generation == token else { return }
@@ -624,7 +645,7 @@ final class UnlockTransition: NSObject {
                     try await Task.sleep(for: .seconds(12 * 60 * 60))
                     if generation == token { stop() }
                 } else {
-                    animate(mode: mode)
+                    animate(mode: mode, duration: previewDuration, blend: nil)
                 }
             } catch is CancellationError {
                 return
@@ -635,34 +656,39 @@ final class UnlockTransition: NSObject {
         }
     }
 
-    private func animate(mode: String, handoff: Bool = false) {
+    private func animate(mode: String, duration: Double, blend: Double?) {
         playback?.cancel()
         phase = .playing
         let token = generation
-        let duration = seconds
-        let blend = handoff && mode != "terminal" ? 0.06 : 0
         let fade = mode == "terminal" ? 0.26 : 0.14
         playback = Task {
             defer { if generation == token { stop() } }
-            let start = ProcessInfo.processInfo.systemUptime
-            while !Task.isCancelled {
-                let elapsed = max(0, ProcessInfo.processInfo.systemUptime - start)
-                // Blend the two stationary views only. Moving either door
-                // during this handoff would leave a double image of the text.
-                if handoff {
-                    panels.forEach { $0.blendFirstFrame(blend > 0 ? elapsed / blend : 1) }
+            guard generation == token, !Task.isCancelled else { return }
+            // Give every WebKit process the same deadline. Only the stationary
+            // cover and final window fade need work on the AppKit main thread.
+            let lead = blend ?? 0.06
+            let start = CACurrentMediaTime() + lead
+            let epoch = Date(timeIntervalSinceNow: lead)
+            panels.forEach { $0.playScene(start: epoch, duration: duration) }
+            do {
+                if let blend {
+                    while blend > 0 && CACurrentMediaTime() < start {
+                        let fraction = 1 - (start - CACurrentMediaTime()) / blend
+                        panels.forEach { $0.blendFirstFrame(max(0, fraction)) }
+                        try await Task.sleep(for: .milliseconds(8))
+                    }
+                    panels.forEach { $0.releaseFirstFrame() }
                 }
-                let t = (elapsed - blend) / (duration - blend)
-                if t < 0 {
-                    try? await Task.sleep(for: .milliseconds(16))
-                    continue
+                let fadeAt = start + duration * (1 - fade)
+                try await Task.sleep(for: .seconds(max(0, fadeAt - CACurrentMediaTime())))
+                let remaining = max(0, start + duration - CACurrentMediaTime())
+                await NSAnimationContext.runAnimationGroup { context in
+                    context.duration = remaining
+                    context.timingFunction = CAMediaTimingFunction(name: .linear)
+                    panels.forEach { $0.animator().alphaValue = 0 }
                 }
-                if t >= 1 { break }
-                for panel in panels {
-                    panel.render(t)
-                    if t > 1 - fade { panel.alphaValue = (1 - t) / fade }
-                }
-                try? await Task.sleep(for: .milliseconds(16))
+            } catch {
+                return
             }
         }
     }

@@ -60,6 +60,17 @@ struct DoorRevealCheck {
                     precondition(alpha(end, x, y) == 0, "Overlay still visible")
                 }
             }
+            // Offscreen WebKit may suspend its clock. Seek the actual compositor
+            // tracks to verify the same aperture and final alpha as static poses.
+            try await panel.prepare(mode: "dragon", message: "Welcome", pinFirstFrame: false, reveal: .desktop)
+            let setup = cinema ? "beginCinema(true);" : ""
+            let armed = try await frame(setup + "armTransition(1000)")
+            precondition(alpha(armed, 0.5) == 1)
+            let seek = "document.getAnimations().forEach(a => a.currentTime = "
+            let moving = try await frame(seek + (cinema ? "520)" : "380)"))
+            precondition(alpha(moving, 0.5) < 0.8 && alpha(moving, 0.02) == 1, "Animated doorway mismatch")
+            let finished = try await frame(seek + "980)")
+            precondition(alpha(finished, 0.5) == 0 && alpha(finished, 0.02) == 0)
         }
         try await panel.prepare(mode: "dragon", message: "Welcome", pinFirstFrame: false, reveal: .room)
         let room = try await frame("renderTransition(1)")

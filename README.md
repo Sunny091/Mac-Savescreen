@@ -83,6 +83,8 @@ The installer starts the menu app at login, **not** the Python server. Keep the 
 
 > **What appears on lock?** macOS still handles authentication. In Dragon mode the companion can set the door as the system wallpaper and draw each room beneath the desktop icons. Live Desktop uses transparency, not a saved screenshot. You see the windows as they are at unlock. Your note may be visible while locked and stored in local wallpaper images, so keep it non-sensitive.
 
+For animated lock backgrounds, the optional [Aerial integration](docs/guide.md#aerial-movie-sync) renders Dragon or Terminal movies from the same menu bar editor. Updates take time to render and play. WebViewScreenSaver remains the default.
+
 ## Under the hood
 
 | Layer | Source |

@@ -10,7 +10,7 @@ agent="$agents/$label.plist"
 old="$agents/com.savescreen.browser.plist"
 
 mkdir -p "$app/MacOS" "$agents"
-swiftc -swift-version 6 -parse-as-library SaveScreenMenu.swift UnlockTransition.swift TavernWallpaper.swift -o "$support/SaveScreenMenu.new"
+swiftc -swift-version 6 -parse-as-library SaveScreenMenu.swift UnlockTransition.swift TavernWallpaper.swift LockMovies.swift AerialSync.swift -o "$support/SaveScreenMenu.new"
 bash build-transition.sh "$app/Resources/Transition"
 mv "$support/SaveScreenMenu.new" "$app/MacOS/SaveScreenMenu"
 plutil -create xml1 "$app/Info.plist"
