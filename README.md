@@ -11,7 +11,7 @@
 
 <p align="center"><sub>TRAVELERS' INN &nbsp; / &nbsp; CINEMATIC FADE &nbsp; / &nbsp; TAPROOM</sub></p>
 
-SaveScreen is a message screensaver for macOS. Write once in the menu bar and every display picks up the same note. Choose the painted inn or a quiet terminal. With the optional Swift companion, each display can open into a different room.
+SaveScreen is a message screensaver for macOS. Write once in the menu bar and every display picks up the same note. Choose the painted inn or a quiet terminal. With the optional Swift companion, the doors can open directly onto your running apps or into the illustrated rooms above.
 
 ## One note, two screensavers
 
@@ -74,11 +74,12 @@ bash macos/install-menu.sh
 
 1. In System Settings, assign each display its original file from [the room collection](wallpapers/travelers-inn/). Keep the names and paths intact.
 2. Click SaveScreen in the menu bar. Choose **Dragon**, turn on **Unlock**, set the duration (1–3 seconds) and press **Preview**.
-3. Right-click the icon. Enable **Tavern Lock Background** and choose **Lock Transition → Cinematic Fade** for the scene above. For an extended Sidecar display, enable **iPad Guest Room**.
+3. Right-click the icon and choose **Door Reveal → Live Desktop** (default when supported) to see each display's actual windows through the opening. Choose **Tavern Interior** and **Lock Transition → Cinematic Fade** to reproduce the animation above.
+4. Optionally enable **Tavern Lock Background** for the closed door on lock, and **iPad Guest Room** for an extended Sidecar display.
 
 The installer starts the menu app at login, **not** the Python server. Keep the repository in place and the server running.
 
-> **What appears on lock?** macOS still handles authentication. In Dragon mode the companion can set the door as the system wallpaper and draw each room beneath the desktop icons. The animation reveals the painting, then your running apps. It does not record your desktop. Your note may be visible while locked and stored in local wallpaper images, so keep it non-sensitive.
+> **What appears on lock?** macOS still handles authentication. In Dragon mode the companion can set the door as the system wallpaper and draw each room beneath the desktop icons. Live Desktop uses transparency, not a saved screenshot. You see the windows as they are at unlock. Your note may be visible while locked and stored in local wallpaper images, so keep it non-sensitive.
 
 ## Under the hood
 

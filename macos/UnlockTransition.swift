@@ -8,6 +8,11 @@ enum LockTransitionStyle: String, CaseIterable {
     case direct = "Direct"
 }
 
+enum DoorReveal: String, CaseIterable {
+    case room = "Tavern Interior"
+    case desktop = "Live Desktop"
+}
+
 struct UnlockZoom {
     static let calibrated = UnlockZoom(initialPercent: 92, durationMS: 220, offsetMS: 0)
     var initialPercent: Int
@@ -29,6 +34,11 @@ struct UnlockZoom {
 
 @MainActor
 final class TransitionPanel: NSPanel, WKNavigationDelegate {
+    // underPageBackgroundColor alone leaves WebKit's white page backing in place.
+    // The macOS drawsBackground key is not public API. Keep the painted room
+    // available if WebKit no longer supports the setter.
+    static let supportsDesktop = WKWebView.instancesRespond(to: NSSelectorFromString("_setDrawsBackground:"))
+
     let page = WKWebView()
     private let room: String
     private let assets: URL
@@ -56,6 +66,10 @@ final class TransitionPanel: NSPanel, WKNavigationDelegate {
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle, .stationary]
         level = .statusBar
         backgroundColor = .black
+        if Self.supportsDesktop {
+            page.underPageBackgroundColor = .clear
+            page.setValue(false, forKey: "drawsBackground")
+        }
         setFrame(screen.frame, display: false)
         page.navigationDelegate = self
         let container = NSView(frame: NSRect(origin: .zero, size: screen.frame.size))
@@ -88,9 +102,12 @@ final class TransitionPanel: NSPanel, WKNavigationDelegate {
         loadScene()
     }
 
-    private func setScene(mode: String, message: String) async throws {
-        _ = try await page.callAsyncJavaScript("return prepare(mode, message)",
-            arguments: ["mode": mode, "message": message], in: nil, contentWorld: .page)
+    private func setScene(mode: String, message: String, reveal: DoorReveal = .room) async throws {
+        let desktop = mode == "dragon" && reveal == .desktop && Self.supportsDesktop
+        isOpaque = !desktop
+        backgroundColor = desktop ? .clear : .black
+        _ = try await page.callAsyncJavaScript("return prepare(mode, message, desktop)",
+            arguments: ["mode": mode, "message": message, "desktop": desktop], in: nil, contentWorld: .page)
     }
 
     private func firstFrame() async throws -> NSImage {
@@ -117,8 +134,9 @@ final class TransitionPanel: NSPanel, WKNavigationDelegate {
         return png
     }
 
-    func prepare(mode: String, message: String, pinFirstFrame: Bool, cinemaPreview: Bool = false) async throws {
-        try await setScene(mode: mode, message: message)
+    func prepare(mode: String, message: String, pinFirstFrame: Bool, cinemaPreview: Bool = false,
+                 reveal: DoorReveal = .room) async throws {
+        try await setScene(mode: mode, message: message, reveal: reveal)
         if cinemaPreview { _ = try await page.evaluateJavaScript("beginCinema(true)") }
         guard pinFirstFrame else { return }
         // WebKit can suspend compositing behind a saver. Keep the actual first
@@ -271,6 +289,14 @@ final class UnlockTransition: NSObject {
     var style: LockTransitionStyle {
         get { LockTransitionStyle(rawValue: defaults.string(forKey: "lockTransitionStyle") ?? "") ?? .cinema }
         set { defaults.set(newValue.rawValue, forKey: "lockTransitionStyle") }
+    }
+
+    var doorReveal: DoorReveal {
+        get {
+            guard TransitionPanel.supportsDesktop else { return .room }
+            return DoorReveal(rawValue: defaults.string(forKey: "doorReveal") ?? "") ?? .desktop
+        }
+        set { defaults.set(newValue.rawValue, forKey: "doorReveal") }
     }
 
     var zoom: UnlockZoom {
@@ -564,6 +590,7 @@ final class UnlockTransition: NSObject {
         let selected = previewMode ?? read("versions/active").trimmingCharacters(in: .whitespacesAndNewlines)
         let mode = selected == "terminal" ? "terminal" : "dragon"
         let message = previewMessage ?? read("public/message.txt")
+        let reveal = doorReveal
         playback = Task { [weak self] in
             guard let self else { return }
             do {
@@ -576,7 +603,8 @@ final class UnlockTransition: NSObject {
                 for panel in panels {
                     try Task.checkCancellation()
                     try await panel.prepare(mode: mode, message: message, pinFirstFrame: waitForUnlock,
-                                            cinemaPreview: !waitForUnlock && mode == "dragon" && style == .cinema)
+                                            cinemaPreview: !waitForUnlock && mode == "dragon" && style == .cinema,
+                                            reveal: reveal)
                 }
                 try Task.checkCancellation()
                 guard generation == token else { return }
