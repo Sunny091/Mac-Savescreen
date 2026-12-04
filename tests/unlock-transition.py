@@ -15,6 +15,30 @@ rooms = [
 ]
 
 
+def check_fire(page, selector):
+    # Freeze the shared light clock, not requestAnimationFrame. Check the
+    # silhouette separately from the glow so a brightness pulse alone fails.
+    page.emulate_media(reduced_motion="no-preference")
+    layer = page.locator(selector + " .firelight")
+    flame = layer.locator("canvas").first
+    flame.wait_for()
+    halo = layer.locator("div").first
+    page.evaluate("Date.now = () => 1000")
+    page.wait_for_timeout(150)
+    halo.evaluate("el => el.style.visibility = 'hidden'")
+    before = halo.get_attribute("style")
+    bounds = flame.bounding_box()
+    first = page.screenshot(clip=bounds)
+    page.evaluate("Date.now = () => 1700")
+    page.wait_for_timeout(150)
+    assert page.screenshot(clip=bounds) != first, "Painted fire did not move"
+    assert halo.get_attribute("style") != before, "Glow did not follow the flame"
+    halo.evaluate("el => el.style.visibility = ''")
+    page.emulate_media(reduced_motion="reduce")
+    page.wait_for_function("s => document.querySelector(s + ' .firelight').style.opacity === '0'", arg=selector)
+    layer.wait_for(state="hidden")
+
+
 def check_desktop(page, message, closed, width, height):
     # Change the surface behind the door while the two leaves are stationary.
     # This must affect the opening but not the wall, on every aspect ratio.
@@ -54,7 +78,7 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
 
     browser = pw.chromium.launch()
     for room, width, height in rooms:
-        page = browser.new_page(viewport={"width": width, "height": height},
+        page = browser.new_page(viewport={"width": width, "height": height}, reduced_motion="reduce",
                                 device_scale_factor=2 if room.startswith("04-") else 1)
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
@@ -75,6 +99,7 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
             assert page.evaluate("window.sameDocument")
         page.add_style_tag(content=".ember { display: none }")
         closed = page.screenshot()
+        check_fire(page, ".door")
         page.goto((Path(folder) / "index.html").as_uri())
         page.evaluate("file => warm(file)", room)
         check_desktop(page, message, closed, width, height)
@@ -128,6 +153,12 @@ with TemporaryDirectory() as folder, sync_playwright() as pw:
             assert label.text_content() == ""
         page.evaluate("prepare('dragon', 'Long message '.repeat(100))")
         assert page.locator(".inscription").evaluate_all("els => els.every(el => el.scrollWidth <= el.clientWidth)")
+        page.emulate_media(reduced_motion="no-preference")
+        page.evaluate("prepare('dragon', 'Welcome', true); renderTransition(.22)")
+        assert page.locator("#sconces .firelight").evaluate("el => +el.style.opacity === 1")
+        page.goto((Path(folder) / "index.html").as_uri())
+        page.evaluate("file => showWallpaper(file)", room)
+        check_fire(page, "#room")
         assert not errors, errors
         print(room, "passed")
         page.close()

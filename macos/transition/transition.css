@@ -4,7 +4,9 @@ body.live-desktop { background: transparent; }
 .live-desktop #room { display: none; }
 .live-desktop .tavern { background: rgb(16 7 4 / var(--veil, 0)); }
 main, #room, #opening, .leaf, .slab, .wood, .wall, #light { position: absolute; inset: 0; }
-#room { width: 100%; height: 100%; object-fit: cover; }
+#room img { width: 100%; height: 100%; object-fit: cover; }
+#room, #sconces { overflow: hidden; }
+#sconces { position: absolute; inset: 0; clip-path: url(#outside); }
 #facade { position: absolute; inset: 0; }
 #facade.closed, .wood, .wall { background: var(--exterior) center / cover; }
 .wall { clip-path: url(#outside); }

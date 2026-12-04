@@ -59,6 +59,8 @@ python3 server.py
 
 Select a painting for its full-resolution PNG. The set pairs a **1440 × 2560** portrait hearth with two **2560 × 1440** landscapes and a **2388 × 1668** iPad guest room. A single display works too.
 
+**Firelight.** Lanterns sway on the screensaver and during the door transition. With the menu app running, candles and hearths also move on the four room desktops, casting light on the surrounding wood and stone. The PNGs and macOS password background remain still. Reduce Motion pauses the fire.
+
 ### Add the menu bar and unlock animation
 
 With Swift 6 and the macOS SDK installed, run this from the project directory in a second terminal:

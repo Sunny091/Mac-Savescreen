@@ -1,16 +1,17 @@
 import AppKit
 import CryptoKit
+import WebKit
 
 // The system owns the lock background. Keep the door as its wallpaper and
 // draw the room only on the ordinary desktop, beneath Finder's icons.
 @MainActor
-private final class RoomWindow: NSPanel {
+final class RoomWindow: NSPanel, WKNavigationDelegate {
     let original: URL
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
     override func constrainFrameRect(_ rect: NSRect, to screen: NSScreen?) -> NSRect { rect }
 
-    init?(screen: NSScreen, original: URL) {
+    init?(screen: NSScreen, original: URL, assets: URL) {
         guard let image = NSImage(contentsOf: original)?.cgImage(forProposedRect: nil, context: nil, hints: nil)
         else { return nil }
         self.original = original
@@ -31,6 +32,32 @@ private final class RoomWindow: NSPanel {
         view.layer?.masksToBounds = true
         contentView = view
         setFrame(screen.frame, display: false)
+
+        // Keep the original painting visible until the local animation is ready,
+        // and as a fallback if WebKit is interrupted.
+        let page = WKWebView(frame: view.bounds)
+        page.autoresizingMask = [.width, .height]
+        page.alphaValue = 0
+        page.navigationDelegate = self
+        view.addSubview(page)
+        page.loadFileURL(assets.appendingPathComponent("index.html"), allowingReadAccessTo: assets)
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        Task {
+            do {
+                _ = try await webView.callAsyncJavaScript("return await showWallpaper(file)",
+                    arguments: ["file": original.lastPathComponent], in: nil, contentWorld: .page)
+                webView.alphaValue = 1
+            } catch {
+                NSLog("SaveScreen firelight: %@", error.localizedDescription)
+            }
+        }
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        webView.alphaValue = 0
+        webView.reload()
     }
 }
 
@@ -104,7 +131,6 @@ final class TavernWallpaper {
         monitor?.cancel()
         lastError = nil
         updateSidecar()
-        guard enabled else { restore(); return }
         monitor = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.refresh()
@@ -179,14 +205,13 @@ final class TavernWallpaper {
     private func refresh() async {
         guard !Task.isCancelled else { return }
         let mode = try? String(contentsOf: project.appendingPathComponent("versions/active"), encoding: .utf8)
-        if mode?.trimmingCharacters(in: .whitespacesAndNewlines) == "terminal" {
-            restoreDesktop()
-            return
-        }
-        guard let message = try? String(contentsOf: project.appendingPathComponent("public/message.txt"),
-                                       encoding: .utf8) else { return }
+        // Room firelight belongs to the desktop, independently of whether
+        // the lock wallpaper is currently replaced by the tavern door.
+        let showDoor = enabled && mode?.trimmingCharacters(in: .whitespacesAndNewlines) != "terminal"
+        let message = try? String(contentsOf: project.appendingPathComponent("public/message.txt"), encoding: .utf8)
         var active = Set<NSNumber>()
         lastError = nil
+        if !showDoor { restoreWallpapers() }
         for screen in NSScreen.screens {
             guard !Task.isCancelled else { return }
             guard let current = workspace.desktopImageURL(for: screen),
@@ -194,18 +219,19 @@ final class TavernWallpaper {
             guard let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else { continue }
             active.insert(id)
             do {
-                let door = try await artwork(screen: screen, current: current, original: original, message: message)
-                try Task.checkCancellation()
-                // Respect a manual wallpaper change made while WebKit was drawing.
-                guard workspace.desktopImageURL(for: screen)?.path == current.path else { continue }
                 if rooms[id]?.original != original || rooms[id]?.frame != screen.frame {
-                    guard let window = RoomWindow(screen: screen, original: original) else {
+                    guard let window = RoomWindow(screen: screen, original: original, assets: assets) else {
                         throw CocoaError(.fileReadCorruptFile)
                     }
                     window.orderFrontRegardless()
                     window.displayIfNeeded()
                     rooms.updateValue(window, forKey: id)?.close()
                 }
+                guard showDoor, let message else { continue }
+                let door = try await artwork(screen: screen, current: current, original: original, message: message)
+                try Task.checkCancellation()
+                // Respect a manual wallpaper change made while WebKit was drawing.
+                guard workspace.desktopImageURL(for: screen)?.path == current.path else { continue }
                 try select(door, original: original, current: current, on: screen)
             } catch is CancellationError { return }
             catch { report(error) }
@@ -214,13 +240,17 @@ final class TavernWallpaper {
         for id in Set(rooms.keys).subtracting(active) { rooms.removeValue(forKey: id)?.close() }
     }
 
-    private func restoreDesktop() {
+    private func restoreWallpapers() {
         for screen in NSScreen.screens {
             guard let current = workspace.desktopImageURL(for: screen),
                   let original = original(for: current), current.path != original.path else { continue }
             do { try select(original, original: original, current: current, on: screen) }
             catch { report(error) }
         }
+    }
+
+    private func restoreDesktop() {
+        restoreWallpapers()
         rooms.values.forEach { $0.close() }
         rooms.removeAll()
     }

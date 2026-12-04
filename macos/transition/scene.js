@@ -1,8 +1,11 @@
 import { fitSign } from "../../src/components/fitSign.js";
+import { animateFirelight, firelight } from "../../src/firelight.js";
 
 const $ = selector => document.querySelector(selector);
 const tavern = $(".tavern");
 const room = $("#room"), facade = $("#facade"), opening = $("#opening");
+const roomImage = $("#room img");
+let outsideFire, insideFire;
 const left = $(".left"), right = $(".right"), light = $("#light");
 const first = $(".mount"), second = first.cloneNode(true);
 second.classList.add("second");
@@ -107,6 +110,10 @@ function draw(t) {
   }
   const { gap, spanX, spanY, zoom } = geometry;
   const motion = cinema.hidden ? t : lightDoor(t);
+  // The pinned lock frame must stay identical to the static system wallpaper.
+  const now = Date.now() / 1000;
+  outsideFire?.paint(now, ease(t, 0, .12) * (1 - ease(t, .72, .86)));
+  if (!liveDesktop) insideFire?.paint(now, ease(motion, .04, .25));
   const swing = ease(motion, 0, .68);
   facade.classList.toggle("closed", swing === 0);
   left.style.transform = swing ? "rotateY(" + 112 * swing + "deg)" : "none";
@@ -133,9 +140,23 @@ function draw(t) {
   room.style.filter = "brightness(" + (.77 + .23 * ease(t, .25, .78)) + ")";
 }
 
+// RoomWindow loads its own copy of the local scene underneath Finder's icons.
+window.showWallpaper = async file => {
+  facade.hidden = true;
+  roomImage.src = file;
+  await roomImage.decode();
+  animateFirelight(room, roomImage, file);
+  return true;
+};
+
 window.warm = async file => {
-  room.src = file;
-  await Promise.all([room.decode(), preload(layout()), preload("bolted-oak.png")]);
+  const exterior = layout();
+  roomImage.src = file;
+  await Promise.all([roomImage.decode(), preload(exterior), preload("bolted-oak.png")]);
+  outsideFire?.destroy();
+  insideFire?.destroy();
+  outsideFire = firelight($("#sconces"), artwork.get(exterior), exterior);
+  insideFire = firelight(room, roomImage, file);
   return true;
 };
 window.prepare = (mode, message, desktop = false) => {

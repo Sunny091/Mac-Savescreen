@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import SignBoard from "./components/SignBoard.jsx";
+import TavernDoor from "./components/TavernDoor.jsx";
 import TerminalScreensaver from "./components/TerminalScreensaver.jsx";
 
 export default function App() {
@@ -37,7 +38,7 @@ export default function App() {
 
   return (
     <main className="tavern relative h-screen overflow-hidden">
-      <div className="door absolute inset-0" aria-hidden="true" />
+      <TavernDoor />
       <SignBoard message={message} />
       <div className="pointer-events-none absolute inset-0" aria-hidden="true">
         {Array.from({ length: 34 }, (_, i) => (

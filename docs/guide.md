@@ -38,6 +38,14 @@ When any desktop has a recognized room filename, only matching displays particip
 
 In Dragon mode, **Tavern Lock Background** sets a rendered door as the system wallpaper. A window underneath Finder icons shows the room while you work. Switching to Terminal restores the room wallpaper. This feature does not replace the sign-in screen or guarantee which background macOS shows at startup.
 
+## Firelight
+
+The [shared renderer](../src/firelight.js) anchors the flames in the source painting's pixel coordinates. It separates bright pixels from darker scenery, bends the light above each wick and varies the surrounding glow. The browser, transition and desktop use the same cover crop. If you replace the art, update those anchors too.
+
+Keep the menu app running for animated room desktops. The effect follows the assigned room files even with **Tavern Lock Background** off or Terminal selected. The downloaded PNG files stay unchanged. Reduce Motion pauses the fire independently of **Play with Reduce Motion**, which controls unlock playback.
+
+The macOS password prompt uses a still door image. To see moving flames while away, select WebViewScreenSaver, set macOS to require a password immediately after the saver starts, and use a Start Screen Saver hot corner. The fire stops when macOS displays its own password background.
+
 ## Door reveal
 
 Right-click SaveScreen and choose **Door Reveal**. This preference applies to Dragon previews and playback on all participating displays. It is independent of the lock background and transition timing.
@@ -105,6 +113,13 @@ out="$(mktemp -d)"
 bash macos/build-transition.sh "$out"
 swiftc -swift-version 6 -parse-as-library macos/UnlockTransition.swift tests/DoorRevealCheck.swift -o "$out/check"
 "$out/check" "$out"
+```
+
+To test actual room playback, leave Reduce Motion off and use the same assets directory. This briefly displays the assigned rooms below Finder icons and samples only the test WebViews.
+
+```sh
+swiftc -swift-version 6 -parse-as-library macos/UnlockTransition.swift macos/TavernWallpaper.swift tests/FirelightCheck.swift -o "$out/fire"
+"$out/fire" "$out"
 ```
 
 The other [native checks](../tests/) require a graphical Mac session. Run them deliberately: `UnlockTransitionSmoke.swift` displays overlays, `LockFrameCheck.swift` compares lock artwork, and `TavernWallpaperSmoke.swift` temporarily changes wallpapers. Browser tests cannot verify the timing of a real macOS unlock.
