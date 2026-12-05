@@ -55,6 +55,14 @@ Optional, tested with [Aerial 4.1.12](https://aerialscreensaver.github.io/downlo
 3. Choose Aerial as wallpaper and saver. In Video Library select **Independent**, loop in order at **1x**, and create one playlist per resolution. Each playlist needs exactly the matching `SaveScreen-SIZE.mov` and `SaveScreen-SIZE-loop.mov` from **My Videos**. Shift-click Play to assign it to each matching display. Identical displays can use the same playlist.
 4. Edit the message or select Dragon / Terminal in SaveScreen as usual. Reopen its right-click menu to check export progress. A new resolution needs a new playlist. Do not rename or reimport the managed files.
 
+**Match the lock screen clock.** These settings are local to each Mac and are not applied by the SaveScreen installer.
+
+1. In **System Settings → Wallpaper → Clock Appearance**, set **Show Large Clock** to **Screen Saver and Lock Screen**. macOS now supplies the date and time in both views.
+2. In **Aerial → Video Library → Home → Edit Overlays**, select the extra **Clock** layer, if present, and choose **Remove Overlay** in the inspector.
+3. If a second line of text appears above the sign, select the unwanted **Message** layer and remove it the same way. This leaves the SaveScreen sign and `public/message.txt` unchanged. No movie export is needed.
+
+A shared overlay layout applies to all displays. With separate layouts, repeat the Aerial steps for each affected display.
+
 **Timing.** After three quiet seconds, SaveScreen renders each connected size in the background. A fresh Dragon batch can take several minutes. Movies are silent 16-second loops. The two names share storage but make Aerial open the updated file when it advances. A paused display may keep the old note. For immediate refresh **after export**, use Aerial → Video Library → Home → Next video (all displays). Aerial's Auto-Advance is an optional fallback. Library thumbnails may lag behind playback.
 
 For faster updates, turn off **Aerial Settings → Wallpaper → Pause when wallpaper is hidden**. Otherwise the room windows or other apps can pause the underlying video. Continuous playback uses more energy. Sleep, thermal pauses and macOS lock behavior can still delay updates.
